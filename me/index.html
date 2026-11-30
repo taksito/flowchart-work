@@ -89,6 +89,10 @@ footer{margin-top:32px;font-size:12px;color:var(--muted)}
       <div class="stat"><b id="nAvg">–</b><span>Average 平均分數</span></div>
       <div class="stat plus" id="bonusBox" hidden><b id="nBonus">0</b><span>Class bonus 課堂加分 +1</span></div>
     </div>
+    <div id="termWrap" hidden>
+      <div class="head"><h2>Term grades<small>定期成績（老師登錄）</small></h2></div>
+      <div class="list" id="term"></div>
+    </div>
     <div class="head"><h2>Assignments<small>作業</small></h2><button type="button" class="btn" id="bReload">Refresh 重新整理</button></div>
     <div class="list" id="list"></div>
     <div id="extraWrap" hidden>
@@ -176,7 +180,7 @@ LOGIN.render();
 let busy=false, pv=null;
 async function load(){
   const tok=LOGIN.token(); if((!tok&&!pv)||busy) return; busy=true;
-  $('#view').hidden=false; $('#list').innerHTML='<p class="empty">Loading… 讀取中…</p>'; $('#extraWrap').hidden=true; st('');
+  $('#view').hidden=false; $('#list').innerHTML='<p class="empty">Loading… 讀取中…</p>'; $('#extraWrap').hidden=true; $('#termWrap').hidden=true; st('');
   try{
     const body=pv?{action:'mine',key:pv.key,cls:pv.cls,seat:pv.seat}:{action:'mine',idToken:tok};
     const r=await fetch(URL_,{method:'POST',body:JSON.stringify(body)}); const res=await r.json();
@@ -193,7 +197,10 @@ function show(res){
   $('#pvBar').hidden=!res.preview; if(res.preview) $('#pvBar').textContent=`Teacher preview 教師預覽：${w.student||(w.cls+'-'+w.seat)} sees this 這位學生登入後會看到下面的畫面。`;
   const by={}; (res.units||[]).forEach(x=>by[x.unit]=x);
   const rows=ORDER.map(u=>Object.assign({unit:u,submitted:false},by[u]||{}));
-  const ex=Array.isArray(res.extra)?res.extra:[];
+  const all=Array.isArray(res.extra)?res.extra:[], isTerm=x=>/^(定期|段考|學期|term)/i.test(String(x.name||'').trim());
+  const ex=all.filter(x=>!isTerm(x)), term=all.filter(isTerm);
+  $('#termWrap').hidden=!term.length;
+  $('#term').innerHTML=term.map(x=>`<div class="item"><h3>${e(x.name)}</h3><div class="meta">${x.state==='score'&&x.value!==''?'<span>Score 成績 <b class="score">'+e(x.value)+'</b></span>':'<span class="tag wait">'+(x.state==='text'?e(x.value):'Not recorded yet 尚未登錄')+'</span>'}</div></div>`).join('');
   /* +1 class bonus: only the count (leave and late records are never sent) */
   $('#bonusBox').hidden=res.bonus===undefined; $('#nBonus').textContent=res.bonus?'+'+res.bonus:'0';
   /* source: auto = 系統自動批改, manual = 學習吧人工批改, override = 老師修改, waiting, missing (older scripts send only submitted/total) */
