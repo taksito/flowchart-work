@@ -187,7 +187,6 @@ button{font:inherit;color:inherit}
           <li>Ask for a score. 詢問「請輸入成績」。</li>
           <li>Below 60: say 進行教學, then ask again, until the score is 60 or more. 不到 60 分：說「進行教學」，再重新輸入成績，直到 60 分以上。</li>
           <li>80 or more: say 很棒. 60–79: say 剛好及格. 80 分以上說「很棒」；60～79 分說「剛好及格」。</li>
-          <li>Last, say 您的成績是（成績），恭喜你完成測驗. 最後說「您的成績是○○，恭喜你完成測驗」。</li>
         </ol>
         <p class="en">Press Run to test it yourself. Submit when you are done; you can submit again, the last one counts. 可以按 Run 自己測試；做完按「Submit 交卷」，可以重交，以最後一次為準。</p>
         <p><a href="../exam-flow/" target="_blank" rel="noopener">Open my flowchart 打開我的流程圖 ↗</a></p>
@@ -1533,8 +1532,8 @@ Object.assign(EN_WORDS,{'密碼':'password','次數':'count','歡迎':'welcome',
 })();
 if(typeof module!=='undefined') Object.assign(module.exports,{gradeScratchPw,feedbackScratchPw,pwCat,gradeTask,feedbackTask,taskOf});
 /* ===== Scratch exam: remedial score (answer: teacher's flowchart). Ask a score into the variable score;
-   repeat until score > 60 or score = 60 { say 進行教學; ask again }; if score < 80 say 剛好及格 else say 很棒;
-   (the exam question also asks for a last line 您的成績是 (score)，恭喜你完成測驗: 2 points, not needed to pass the tests). Strict: the words must be exactly these (spaces and commas aside),
+   repeat until score > 60 or score = 60 { say 進行教學; ask again }; if score < 80 say 剛好及格 else say 很棒.
+   (A last line 您的成績是…恭喜你完成測驗 is no longer asked for; it is allowed but earns nothing.) Strict: the words must be exactly these (spaces and commas aside),
    the variable must be called score; blocks alone are worth at most 40, the 8 test runs 60. ===== */
 const EX_NORM=s=>String(s==null?'':s).replace(/[\s　]/g,'').replace(/[,，、]/g,'').replace(/[!！。.~～]+$/,'');
 const EX_W={teach:'進行教學',great:'很棒',pass:'剛好及格',pre:'您的成績是',post:'恭喜你完成測驗'};
@@ -1556,8 +1555,7 @@ const EX_NAME={great:'很棒',pass:'剛好及格'};
 function exTests(ws){
   return EX_CASES.map(c=>{
     const r=exRun(ws,c.a.map(String)), n=c.a.length, fin=String(c.a[n-1]);
-    const doneSays=r.says.filter(x=>exCat(x)==='done'), finalOK=doneSays.every(x=>EX_NORM(x)===EX_W.pre+fin+EX_W.post);
-    const ok=!r.err&&r.asks.length===n&&r.teach===n-1&&r.result===c.exp&&finalOK&&!r.odd.length;
+    const ok=!r.err&&r.asks.length===n&&r.teach===n-1&&r.result===c.exp&&!r.odd.length;
     let why='';
     if(r.err) why='程式停不下來：重複裡要再詢問一次成績';
     else if(r.odd.length) why=`說的話跟題目不一樣（字打錯？）：「${r.odd[0]}」`;
@@ -1566,7 +1564,6 @@ function exTests(ws){
     else if(r.teach!==n-1) why=r.teach<n-1?'不到 60 分要說「進行教學」':'及格的成績不用說「進行教學」';
     else if(!r.result) why='重複結束後要說「很棒」或「剛好及格」';
     else if(r.result!==c.exp) why=c.exp==='great'?(c.a[n-1]===80?'80 分要說「很棒」（score < 80 才是剛好及格）':'80 分以上要說「很棒」'):'60 到 79 分要說「剛好及格」';
-    else if(!finalOK) why='最後一句要說「您的成績是'+fin+'，恭喜你完成測驗」：用 join 把 score 接進去';
     return {a:c.a,exp:EX_NAME[c.exp],got:r.result?EX_NAME[r.result]:(r.last||null),asks:r.asks.length,needAsks:n,teach:r.teach,last:r.last,ok,why,lab:`輸入 ${c.a.join('、')}`};
   });
 }
@@ -1601,10 +1598,8 @@ function gradeScratchExam(work){
   const allSays=F.inFlag.filter(sayIn), loopSays=inLoop.filter(sayIn);
   const teachIn=loopSays.some(b=>EX_NORM(sayText(b))===EX_W.teach);
   const hasGreat=allSays.some(b=>EX_NORM(sayText(b))===EX_W.great), hasPass=allSays.some(b=>EX_NORM(sayText(b))===EX_W.pass);
-  const joinFinal=allSays.some(b=>{ let j=false; sbWalk(sbIn(b,'MSG')||{},x=>{ if(x.type==='sc_join') j=true; }); return j&&usesScore(sbIn(b,'MSG'))&&EX_NORM(sayText(b))===EX_W.pre+EX_W.post; });
-  add('輸出','重複裡說「進行教學」（字要正確）',3,teachIn?3:0,teachIn?'':'在 repeat until 裡說「進行教學」，字要一模一樣');
-  add('輸出','說「剛好及格」和「很棒」（字要正確）',3,(hasPass?1.5:0)+(hasGreat?1.5:0),hasPass&&hasGreat?'':'if 裡說「剛好及格」，else 裡說「很棒」，字要一模一樣');
-  add('輸出','最後用 join 說「您的成績是 score，恭喜你完成測驗」',2,joinFinal?2:0,joinFinal?'':'最後用 join 字串組合說「您的成績是 (score)，恭喜你完成測驗」');
+  add('輸出','重複裡說「進行教學」（字要正確）',4,teachIn?4:0,teachIn?'':'在 repeat until 裡說「進行教學」，字要一模一樣');
+  add('輸出','說「剛好及格」和「很棒」（字要正確）',4,(hasPass?2:0)+(hasGreat?2:0),hasPass&&hasGreat?'':'if 裡說「剛好及格」，else 裡說「很棒」，字要一模一樣');
   /* test runs: 60 */
   const full=exTests(ws), fp=full.filter(t=>t.ok).length;
   add('執行測試','執行測試（8 組輸入，每組 7.5 分）',60,60*fp/full.length,`${fp} / ${full.length} 題正確`);
