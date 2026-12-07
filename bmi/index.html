@@ -383,7 +383,7 @@ textarea.code{font-family:var(--font-mono);font-size:12px;color:var(--ink);backg
     <h2>Exam flowchart 考試流程圖（不計分）</h2>
     <div class="cloud" style="margin:0"><p><b>Exam question 考題：補救教學成績</b></p>
       <p style="font-size:13px">1. Ask for a score 詢問「請輸入成績」　2. Below the pass line: say 進行教學 and ask again, until the pass line or more 不到及格線說「進行教學」並重新輸入，直到及格線以上　3. At the great line or more: a word like 很棒; otherwise a word like 剛好及格 到達「很棒線」說「很棒」，其他說「剛好及格」</p>
-      <p style="font-size:13px;color:#b45309">On exam day each student gets their own numbers and words: pass line 55–65, great line 75–85, words 剛好及格／剛好過關／剛好通過 and 很棒／優秀／厲害. 考試當天每個人的數字和用語都不一樣：及格線 55～65、很棒線 75～85，用語從「剛好及格／剛好過關／剛好通過」「很棒／優秀／厲害」中出題，考試頁會寫清楚。</p>
+      <p style="font-size:13px;color:#b45309">On exam day each class gets its own numbers and words: pass line 55–65, great line 75–85, words 剛好及格／剛好過關／剛好通過 and 很棒／優秀／厲害. 考試當天每班的數字和用語都不一樣：及格線 55～65、很棒線 75～85，用語從「剛好及格／剛好過關／剛好通過」「很棒／優秀／厲害」中出題，考試頁會寫清楚。</p>
       <p style="font-size:13px;color:var(--muted)">Draw it with a LOOP (repeat until), then a DECISION after the loop. 用 LOOP 重複畫「直到及格」，重複結束後再用 DECISION 判斷很棒或剛好及格。</p></div>
     <p>Sign in to save your flowchart to the cloud and open it again on any computer. 用校務行政帳號登入，就能把流程圖暫存到雲端，換電腦也能打開。最多保留最近 10 次。</p>
     <div id="dLogin"></div>
@@ -1302,16 +1302,16 @@ Object.assign(EN_WORDS,{'密碼':'password','次數':'count','歡迎':'welcome',
 if(typeof module!=='undefined') Object.assign(module.exports,{gradeScratchPw,feedbackScratchPw,pwCat,gradeTask,feedbackTask,taskOf});
 /* ===== Scratch exam: remedial score (answer: teacher's flowchart). Ask a score into the variable score;
    repeat until score > P or score = P { say 進行教學; ask again }; if score < G say <pass word> else say <great word>.
-   Each student gets a variant from class + seat: P 55–65, G 75–85, pass word 剛好及格／剛好過關／剛好通過, great word 很棒／優秀／厲害.
+   Each class gets its own variant: P 55–65, G 75–85, pass word 剛好及格／剛好過關／剛好通過, great word 很棒／優秀／厲害.
    (A last line 您的成績是…恭喜你完成測驗 is no longer asked for; it is allowed but earns nothing.) Strict: a say line with a typo (close to the right words but not exact) costs 10 points each (spaces and commas aside),
    the variable must be called score; blocks alone are worth at most 40, the 8 test runs 60. ===== */
 const EX_NORM=s=>String(s==null?'':s).replace(/[\s　]/g,'').replace(/[,，、]/g,'').replace(/[!！。.~～]+$/,'');
 const EX_W={teach:'進行教學',great:'很棒',pass:'剛好及格',pre:'您的成績是',post:'恭喜你完成測驗'};
 const EX_PASSW=['剛好及格','剛好過關','剛好通過'], EX_GREATW=['很棒','優秀','厲害'];
 const EX_DEF={p:60,g:80,pass:'剛好及格',great:'很棒'};
-/* the same class + seat always gets the same variant, so a regrade gives the same result */
+/* the whole class gets the same variant (the seat is not used), so a regrade gives the same result */
 function exVariantFor(cls,seat){
-  const key=String(cls||'').trim()+'-'+Number(String(seat||'').trim());
+  const key='class-'+String(cls||'').trim();
   let h=2166136261; for(const ch of key){ h^=ch.codePointAt(0); h=Math.imul(h,16777619)>>>0; }
   const r=k=>{ h^=h>>>13; h=Math.imul(h,0x5bd1e995)>>>0; h^=h>>>15; h>>>=0; return h%k; };
   return {p:55+r(11),g:75+r(11),pass:EX_PASSW[r(3)],great:EX_GREATW[r(3)]};
@@ -1320,7 +1320,7 @@ function exVariantRandom(){ const r=k=>Math.floor(Math.random()*k); return {p:55
 function exVariantOf(work){
   const w=work||{}, ok=v=>v&&isFinite(v.p)&&isFinite(v.g)&&v.pass&&v.great;
   if(w.examTest&&ok(w.exV)) return w.exV;
-  if(String(w.cls||'').trim()&&String(w.seat||'').trim()) return exVariantFor(w.cls,w.seat);
+  if(String(w.cls||'').trim()) return exVariantFor(w.cls);
   return ok(w.exV)?w.exV:EX_DEF;
 }
 /* which line a message is meant to be: exact, or close enough to count as a typo (a typo costs 10 points, see below) */

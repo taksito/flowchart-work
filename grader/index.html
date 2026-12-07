@@ -1629,16 +1629,16 @@ Object.assign(EN_WORDS,{'密碼':'password','次數':'count','歡迎':'welcome',
 if(typeof module!=='undefined') Object.assign(module.exports,{gradeScratchPw,feedbackScratchPw,pwCat,gradeTask,feedbackTask,taskOf});
 /* ===== Scratch exam: remedial score (answer: teacher's flowchart). Ask a score into the variable score;
    repeat until score > P or score = P { say 進行教學; ask again }; if score < G say <pass word> else say <great word>.
-   Each student gets a variant from class + seat: P 55–65, G 75–85, pass word 剛好及格／剛好過關／剛好通過, great word 很棒／優秀／厲害.
+   Each class gets its own variant: P 55–65, G 75–85, pass word 剛好及格／剛好過關／剛好通過, great word 很棒／優秀／厲害.
    (A last line 您的成績是…恭喜你完成測驗 is no longer asked for; it is allowed but earns nothing.) Strict: a say line with a typo (close to the right words but not exact) costs 10 points each (spaces and commas aside),
    the variable must be called score; blocks alone are worth at most 40, the 8 test runs 60. ===== */
 const EX_NORM=s=>String(s==null?'':s).replace(/[\s　]/g,'').replace(/[,，、]/g,'').replace(/[!！。.~～]+$/,'');
 const EX_W={teach:'進行教學',great:'很棒',pass:'剛好及格',pre:'您的成績是',post:'恭喜你完成測驗'};
 const EX_PASSW=['剛好及格','剛好過關','剛好通過'], EX_GREATW=['很棒','優秀','厲害'];
 const EX_DEF={p:60,g:80,pass:'剛好及格',great:'很棒'};
-/* the same class + seat always gets the same variant, so a regrade gives the same result */
+/* the whole class gets the same variant (the seat is not used), so a regrade gives the same result */
 function exVariantFor(cls,seat){
-  const key=String(cls||'').trim()+'-'+Number(String(seat||'').trim());
+  const key='class-'+String(cls||'').trim();
   let h=2166136261; for(const ch of key){ h^=ch.codePointAt(0); h=Math.imul(h,16777619)>>>0; }
   const r=k=>{ h^=h>>>13; h=Math.imul(h,0x5bd1e995)>>>0; h^=h>>>15; h>>>=0; return h%k; };
   return {p:55+r(11),g:75+r(11),pass:EX_PASSW[r(3)],great:EX_GREATW[r(3)]};
@@ -1647,7 +1647,7 @@ function exVariantRandom(){ const r=k=>Math.floor(Math.random()*k); return {p:55
 function exVariantOf(work){
   const w=work||{}, ok=v=>v&&isFinite(v.p)&&isFinite(v.g)&&v.pass&&v.great;
   if(w.examTest&&ok(w.exV)) return w.exV;
-  if(String(w.cls||'').trim()&&String(w.seat||'').trim()) return exVariantFor(w.cls,w.seat);
+  if(String(w.cls||'').trim()) return exVariantFor(w.cls);
   return ok(w.exV)?w.exV:EX_DEF;
 }
 /* which line a message is meant to be: exact, or close enough to count as a typo (a typo costs 10 points, see below) */
