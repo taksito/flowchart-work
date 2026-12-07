@@ -42,7 +42,7 @@ const CONFIG = {
   EXAM_HOURS: 3,                       // 輸入考試密碼後，可以作答、繳交多久（小時）
 };
 
-const UNITS = { dog: 'Dog Talk', score: 'Pass or Fail', bmi: 'BMI', sum: 'Summation', scratch: 'Scratch Pass or Fail', 'scratch-bmi': 'Scratch BMI', 'scratch-sum': 'Scratch Summation', 'scratch-pw': 'Scratch Password' };
+const UNITS = { dog: 'Dog Talk', score: 'Pass or Fail', bmi: 'BMI', sum: 'Summation', scratch: 'Scratch Pass or Fail', 'scratch-bmi': 'Scratch BMI', 'scratch-sum': 'Scratch Summation', 'scratch-pw': 'Scratch Password', exam: 'Scratch 考試 Exam' };   /* exam: its folder is CONFIG.EXAM_FOLDER */
 /* Units added later work without changing this file: any short lowercase name is accepted. */
 function unitName_(u) { return UNITS[u] || (/^[a-z][a-z0-9-]{1,30}$/.test(String(u || '')) ? String(u) : null); }
 const SUB_HEAD = ['繳交時間 Time', '單元 Unit', '班級 Class', '座號 No.', '姓名 Name', '作品 Title', '自我批改分數 Self-check', '達成 Passed', '英文使用率 English %', '檔案 File', 'Email', '電腦代號 Device'];
@@ -988,6 +988,13 @@ function examCode_(req) {
 }
 /* student: the code of the day -> a signed ticket for a few hours */
 function examEnter_(req) {
+  /* try-out: only today's code, no name; nothing is saved (for the teacher to test the exam) */
+  if (req.test) {
+    const cache = CacheService.getScriptCache(), all = Number(cache.get('exfail:all') || 0), mine = Number(cache.get('exfail:test') || 0);
+    if (mine >= 8 || all >= 300) return { ok: false, error: 'too_many' };
+    if (String(req.code || '').replace(/\s/g, '') !== examCodeFor_(today_())) { cache.put('exfail:test', String(mine + 1), 600); cache.put('exfail:all', String(all + 1), 600); return { ok: false, error: 'bad_code', left: Math.max(0, 7 - mine) }; }
+    return { ok: true, test: true, day: today_(), exp: Math.floor(Date.now() / 1000) + Number(CONFIG.EXAM_HOURS || 3) * 3600 };
+  }
   let who;
   if (req.idToken) { const v = verify_(req.idToken); if (v.error) return { ok: false, error: v.error }; who = v.who; }
   else if (CONFIG.LOGIN_REQUIRED) return { ok: false, error: 'login_required' };
@@ -1032,7 +1039,23 @@ function examSubmit_(req) {
   const times = at ? (Number(data[at - 1][7]) || 0) + 1 : 1;
   const row = [t.day, who.cls, who.seat, who.name, num_(ck.total), String(ck.level || ''), String(ck.tests || ''), times, new Date(), '', file.getUrl()];
   if (at) sh.getRange(at, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
-  return { ok: true, time: work.submittedAt, times: times };
+  /* the Gradebook and My Scores read the exam like any unit: a row in 成績 Scores (no fixes or comment, so students see only the score) and a line in the submission log */
+  examScore_([{ cls: who.cls, seat: who.seat, name: who.name, total: ck.total, level: ck.level, groups: ck.groups }]);
+  tab_('繳交紀錄 Submissions', SUB_HEAD).appendRow([new Date(), UNITS.exam, who.cls, who.seat, who.name, 'Scratch Exam', num_(ck.total), num_(ck.total) >= 100 ? 'Yes' : 'No', '', file.getUrl(), '', '']);
+  namesChanged_('exam');
+  return { ok: true, time: work.submittedAt, times: times, total: num_(ck.total) };
+}
+/* write exam scores to 成績 Scores (one row per student) */
+function examScore_(list) {
+  const sh = tab_('成績 Scores', SCORE_HEAD), data = sh.getDataRange().getValues(), now = new Date();
+  list.forEach(function (x) {
+    const who = who_(x), g = x.groups || {};
+    const row = [UNITS.exam, who.cls, who.seat, who.name, 'Scratch Exam', num_(x.total), String(x.level || ''),
+      num_(g['結構']), num_(g['輸入']), num_(g['計算']), num_(g['判斷']), num_(g['輸出']), num_(g['執行測試']), '', '', '', now, '', '', ''];
+    let at = 0;
+    for (let r = 1; r < data.length; r++) if (String(data[r][0]) === UNITS.exam && String(data[r][1]).trim() === who.cls && String(Number(data[r][2])) === String(Number(who.seat))) { at = r + 1; break; }
+    if (at) { sh.getRange(at, 1, 1, row.length).setValues([row]); data[at - 1] = row; } else { sh.appendRow(row); data.push(row); }
+  });
 }
 /* teacher: every exam handed in (one class, or all) */
 function examList_(req) {
@@ -1062,6 +1085,7 @@ function examSave_(req) {
     else { sh.appendRow(row.concat([1, '', now, String(x.url || '')])); data.push(row); }
     n++;
   });
+  examScore_(rows.filter(function (x) { return x && x.cls && x.seat; }));
   return { ok: true, saved: n };
 }
 

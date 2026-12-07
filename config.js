@@ -18,5 +18,5 @@ window.FLOW_CONFIG = {
   loginRequired: false,
   emailDomain: 'apps.ntpc.edu.tw',
   classPrefix: '7',
-  assignments: ['dog', 'score', 'bmi', 'sum', 'scratch', 'scratch-bmi', 'scratch-sum', 'scratch-pw']
+  assignments: ['dog', 'score', 'bmi', 'sum', 'scratch', 'scratch-bmi', 'scratch-sum', 'scratch-pw', 'exam']
 };

@@ -143,6 +143,8 @@ window.FLOW_CONFIG = {
 
 > 新增 Scratch 單元後，`Code.gs` 多了 `scratch` 單元。之前部署過的人要貼上新版 `Code.gs`（記得改回自己的 `TEACHER_KEY`），再部署新版本，學生才能從 Scratch Lab 繳交。
 
+> 2026-12：Scratch 考試加入成績簿（`UNITS` 多了 `exam`）、交卷後學生看得到分數、考試頁可以只輸入密碼「試用」。請再把 `Code.gs` 整份換成新版（改回自己的 `TEACHER_KEY`），部署新版本。
+
 > 新增考試功能（`exam/`、`exam-flow/`）與「依姓名找回上次的作業」後，`Code.gs` 多了 `exam_code`、`exam_enter`、`exam_submit`、`exam_list`、`exam_save`、`draft_save`、`draft_get`。請把 `Code.gs` 整份換成新版（**記得改回自己的 `TEACHER_KEY`**，其他自己改過的設定也要改回來），再部署新版本。不需要再執行 setup；第一次有人使用時會自動建立「Scratch 考試 Exam」「考試流程圖暫存 Exam Drafts」資料夾和「考試成績 Exam」工作表。
 
 改了 `Code.gs`（例如換教師密碼或班級代碼）之後，要到 **部署 → 管理部署作業 → ✏️ 編輯 → 版本選「新版本」→ 部署**，網址不會變。

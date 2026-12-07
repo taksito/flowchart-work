@@ -266,7 +266,8 @@ button{font:inherit;color:inherit}
     <div id="exLogin"></div>
     <div class="who" data-who="ex"></div>
     <label class="field"><span>Exam code 今日考試密碼</span><input id="exCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="0000"></label>
-    <div class="row"><span class="status" id="exStatus"></span><button class="btn" id="bExTeacher" type="button">Teacher 老師</button><button class="btn primary" id="bExEnter" type="button">Start 開始考試</button></div>
+    <div class="row"><span class="status" id="exStatus"></span><button class="btn" id="bExTeacher" type="button">Teacher 老師</button><button class="btn" id="bExTry" type="button" title="只要輸入今日考試密碼，不用填名字；不會存檔">Try it 試用（不存檔）</button><button class="btn primary" id="bExEnter" type="button">Start 開始考試</button></div>
+    <p class="exwho" style="margin:0">Try it 試用：only the code, no name; the score is shown but nothing is saved. 只輸入密碼就能試做，會顯示分數但不會存檔，給老師測試用。</p>
   </div>
 </div>
 
@@ -274,7 +275,8 @@ button{font:inherit;color:inherit}
   <div class="dialog">
     <h2>Submit your exam 交卷</h2>
     <p id="exSubWho"></p>
-    <p>Your program goes to your teacher. You can submit again before the exam ends; the last one counts. 程式會交給老師。考試結束前可以重交，以最後一次為準。</p>
+    <p id="exSubTxt">Your program goes to your teacher. You can submit again before the exam ends; the last one counts. You will see your score, but not what to fix. 程式會交給老師。考試結束前可以重交，以最後一次為準。交卷後會看到分數，但不會提示哪裡錯。</p>
+    <p class="excode" id="exScore" hidden></p>
     <div class="row"><span class="status" id="exSubSt"></span><button class="btn" data-close>Cancel 取消</button><button class="btn primary" id="bExSubmit">Submit 交卷</button></div>
   </div>
 </div>
@@ -2473,12 +2475,12 @@ if(EXAM){
   function gateWho(){ const w=document.querySelector('[data-who="ex"]'); if(w) w.hidden=!!(GL&&GL.token()); }
   function started(t){
     ticket=t; try{ sessionStorage.setItem(TK,JSON.stringify(t)); }catch(e){}
-    const st=(t.who.cls?t.who.cls+'-':'')+t.who.seat+' '+t.who.name;
-    meta.cls=t.who.cls; meta.seat=t.who.seat; meta.name=t.who.name; saveMeta();
+    const st=t.test?'試用 Test':(t.who.cls?t.who.cls+'-':'')+t.who.seat+' '+t.who.name;
+    if(!t.test){ meta.cls=t.who.cls; meta.seat=t.who.seat; meta.name=t.who.name; saveMeta(); }
     let own=''; try{ own=localStorage.getItem(OWN)||''; }catch(e){}
     if(own!==t.day+'|'+st){ ws.clear(); try{ localStorage.setItem(OWN,t.day+'|'+st); }catch(e){} }   // a shared computer: start from an empty program
     let w=$('#exWhoTag'); if(!w){ w=document.createElement('span'); w.id='exWhoTag'; w.className='exwho'; $('#h1Zh').after(w); }
-    w.textContent='考生 '+st; $('#examGate').hidden=true; if(canSubmit) $('#bSubmit').hidden=false;
+    w.textContent=t.test?'試用模式（不會存檔）Try-out, nothing is saved':'考生 '+st; $('#examGate').hidden=true; if(canSubmit) $('#bSubmit').hidden=false;
   }
   function gate(m){ fillWho('ex'); if(GL) GL.render(); gateWho(); const s=$('#exStatus'); s.textContent=m||''; s.classList.toggle('err',!!m); $('#examGate').hidden=false; setTimeout(()=>$('#exCode').focus(),0); }
   if(!canSubmit) gate('The exam needs the Google script in config.js. 這個考試要在 config.js 設定雲端程式才能使用。');
@@ -2495,14 +2497,26 @@ if(EXAM){
     }catch(e){ s.textContent='Cannot reach Google Drive. 連不上雲端，請再試一次。'; s.classList.add('err'); }
     finally{ b.disabled=false; } };
   $('#exCode').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#bExEnter').click(); });
+  /* try-out: today's code only, nothing is saved */
+  $('#bExTry').onclick=async()=>{
+    const s=$('#exStatus'), b=$('#bExTry'), code=$('#exCode').value.trim(); s.classList.remove('err');
+    if(!/^\d{4}$/.test(code)){ s.textContent='Enter the 4-digit code. 請輸入 4 位數考試密碼。'; s.classList.add('err'); $('#exCode').focus(); return; }
+    b.disabled=true; s.textContent='Checking… 確認中…';
+    try{ const r=await callDrive({action:'exam_enter',test:true,code});
+      if(r&&r.ok){ s.textContent=''; started({test:true,ticket:'',who:{cls:'',seat:'',name:'Test'},day:r.day,exp:r.exp}); toast('Try-out: nothing is saved 試用模式：不會存檔'); }
+      else { s.textContent=msg(r&&r.error)+(r&&r.error==='bad_code'&&r.left!=null?` 還可以試 ${r.left} 次。`:''); s.classList.add('err'); }
+    }catch(e){ s.textContent='Cannot reach Google Drive. 連不上雲端，請再試一次。'; s.classList.add('err'); }
+    finally{ b.disabled=false; } };
   /* hand in: no score is shown during the exam */
-  openSubmit=function(){ if(!ticket){ gate(''); return; } $('#exSubWho').textContent='考生 Student：'+(ticket.who.cls?ticket.who.cls+'-':'')+ticket.who.seat+' '+ticket.who.name; const st=$('#exSubSt'); st.textContent=''; st.classList.remove('err'); $('#bExSubmit').disabled=false; $('#examSubmit').hidden=false; };
+  openSubmit=function(){ if(!ticket){ gate(''); return; } $('#exSubWho').textContent=ticket.test?'試用模式 Try-out：不會存檔，只顯示分數。':'考生 Student：'+(ticket.who.cls?ticket.who.cls+'-':'')+ticket.who.seat+' '+ticket.who.name; $('#exSubTxt').hidden=!!ticket.test; $('#exScore').hidden=true; const st=$('#exSubSt'); st.textContent=''; st.classList.remove('err'); $('#bExSubmit').disabled=false; $('#bExSubmit').textContent=ticket.test?'Score it 計分':'Submit 交卷'; $('#examSubmit').hidden=false; };
   $('#bSubmit').onclick=openSubmit;
   $('#bExSubmit').onclick=async()=>{
     const st=$('#exSubSt'), b=$('#bExSubmit'); st.classList.remove('err');
-    const w=exportData(), g=gradeFn(w); b.disabled=true; st.textContent='Submitting… 交卷中…';
-    try{ const r=await callDrive({action:'exam_submit',ticket:ticket.ticket,work:w,check:{total:g.total,level:g.level,tests:g.full.filter(t=>t.ok).length+' / '+g.full.length}});
-      if(r&&r.ok){ st.textContent='Submitted! 已交卷 '+new Date(r.time).toLocaleTimeString('zh-TW',{hour12:false})+(r.times>1?`（第 ${r.times} 次）`:''); toast('Submitted 已交卷'); }
+    const w=exportData(), g=gradeFn(w), sc=$('#exScore');
+    if(ticket.test){ sc.textContent='Score 分數：'+g.total; sc.hidden=false; st.textContent=`試用模式不會存檔。測試通過 ${g.full.filter(t=>t.ok).length} / ${g.full.length}`; return; }
+    b.disabled=true; st.textContent='Submitting… 交卷中…';
+    try{ const r=await callDrive({action:'exam_submit',ticket:ticket.ticket,work:w,check:{total:g.total,level:g.level,groups:g.groups?Object.fromEntries(Object.entries(g.groups).map(([k,v])=>[k,Math.round(v.got*10)/10])):{},tests:g.full.filter(t=>t.ok).length+' / '+g.full.length}});
+      if(r&&r.ok){ sc.textContent='Your score 你的成績：'+g.total; sc.hidden=false; st.textContent='Submitted! 已交卷 '+new Date(r.time).toLocaleTimeString('zh-TW',{hour12:false})+(r.times>1?`（第 ${r.times} 次）`:'')+'。也可以在「我的成績」查詢。'; toast('Submitted 已交卷'); }
       else if(r&&(r.error==='ticket_expired'||r.error==='bad_ticket')){ try{ sessionStorage.removeItem(TK); }catch(e){} ticket=null; $('#examSubmit').hidden=true; gate(msg(r.error)); }
       else { st.textContent=msg(r&&r.error); st.classList.add('err'); }
     }catch(e){ st.textContent='Cannot reach Google Drive. Try again. 連不上雲端，請再按一次交卷。'; st.classList.add('err'); }
@@ -2523,7 +2537,7 @@ if(EXAM){
       if(!r||!r.ok){ tSay(msg(r&&r.error,TL),true); return; }
       const bySeat={};
       r.works.forEach(x=>{ const w=x.work, g=gradeTask(Object.assign({},w,{task:'exam'})); const k=w.cls+'-'+Number(w.seat);
-        bySeat[k]={cls:w.cls,seat:w.seat,name:w.name,day:w.examDay||'',time:w.submittedAt,total:g.total,level:g.level,tests:g.full.filter(t=>t.ok).length+' / '+g.full.length,fixes:g.fixes.slice(0,2).join('；'),url:x.url,work:w}; });
+        bySeat[k]={cls:w.cls,seat:w.seat,name:w.name,day:w.examDay||'',time:w.submittedAt,total:g.total,level:g.level,tests:g.full.filter(t=>t.ok).length+' / '+g.full.length,fixes:g.fixes.slice(0,2).join('；'),groups:Object.fromEntries(Object.entries(g.groups||{}).map(([k,v])=>[k,Math.round(v.got*10)/10])),url:x.url,work:w}; });
       (r.roster||[]).forEach(x=>{ const k=x.cls+'-'+Number(x.seat); if(!bySeat[k]) bySeat[k]={cls:x.cls,seat:x.seat,name:x.name,miss:true}; });
       rows=Object.values(bySeat).sort((a,b)=>String(a.cls).localeCompare(String(b.cls),undefined,{numeric:true})||Number(a.seat)-Number(b.seat));
       const done=rows.filter(x=>!x.miss);
@@ -2534,7 +2548,7 @@ if(EXAM){
   $('#tList').addEventListener('click',e=>{ const b=e.target.closest('[data-view]'); if(!b) return; const x=rows[Number(b.dataset.view)]; if(!x||!x.work) return;
     loadJSON(x.work.workspace); $('#teachModal').hidden=true; toast('正在看 '+x.cls+'-'+x.seat+' '+x.name+' 的程式（按 Run 可以測試）'); });
   $('#bTSave').onclick=async()=>{ const done=rows.filter(x=>!x.miss); if(!done.length) return; $('#bTSave').disabled=true; tSay('Saving… 寫入中…');
-    try{ const r=await callDrive(Object.assign({action:'exam_save',rows:done.map(x=>({cls:x.cls,seat:x.seat,name:x.name,day:x.day,total:x.total,level:x.level,tests:x.tests,url:x.url}))},tAuth()));
+    try{ const r=await callDrive(Object.assign({action:'exam_save',rows:done.map(x=>({cls:x.cls,seat:x.seat,name:x.name,day:x.day,total:x.total,level:x.level,tests:x.tests,groups:x.groups,url:x.url}))},tAuth()));
       if(r&&r.ok) tSay(`已寫入 ${r.saved} 位學生的成績到「考試成績 Exam」工作表。`); else tSay(msg(r&&r.error,TL),true);
     }catch(e){ tSay('Cannot reach Google Drive. 連不上雲端。',true); }
     finally{ $('#bTSave').disabled=false; } };
