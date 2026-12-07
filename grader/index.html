@@ -1629,14 +1629,19 @@ Object.assign(EN_WORDS,{'密碼':'password','次數':'count','歡迎':'welcome',
 if(typeof module!=='undefined') Object.assign(module.exports,{gradeScratchPw,feedbackScratchPw,pwCat,gradeTask,feedbackTask,taskOf});
 /* ===== Scratch exam: remedial score (answer: teacher's flowchart). Ask a score into the variable score;
    repeat until score > 60 or score = 60 { say 進行教學; ask again }; if score < 80 say 剛好及格 else say 很棒.
-   (A last line 您的成績是…恭喜你完成測驗 is no longer asked for; it is allowed but earns nothing.) Strict: the words must be exactly these (spaces and commas aside),
+   (A last line 您的成績是…恭喜你完成測驗 is no longer asked for; it is allowed but earns nothing.) Strict: a say line with a typo (close to the right words but not exact) costs 10 points each (spaces and commas aside),
    the variable must be called score; blocks alone are worth at most 40, the 8 test runs 60. ===== */
 const EX_NORM=s=>String(s==null?'':s).replace(/[\s　]/g,'').replace(/[,，、]/g,'').replace(/[!！。.~～]+$/,'');
 const EX_W={teach:'進行教學',great:'很棒',pass:'剛好及格',pre:'您的成績是',post:'恭喜你完成測驗'};
-function exCat(msg){ const n=EX_NORM(msg);
-  if(n===EX_W.teach) return 'teach'; if(n===EX_W.great) return 'great'; if(n===EX_W.pass) return 'pass';
-  if(n.indexOf(EX_W.pre)===0&&n.slice(-EX_W.post.length)===EX_W.post) return 'done';
-  return null; }
+/* which line a message is meant to be: exact, or close enough to count as a typo (a typo costs 10 points, see below) */
+function exLev(a,b){ a=[...a]; b=[...b]; const d=Array.from({length:a.length+1},(_,i)=>[i]); for(let j=1;j<=b.length;j++) d[0][j]=j;
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; }
+function exRole(msg){ const n=EX_NORM(msg); if(!n) return {role:null,exact:false};
+  for(const [k,w] of [['teach',EX_W.teach],['pass',EX_W.pass],['great',EX_W.great]]) if(n===w) return {role:k,exact:true};
+  if(n.indexOf(EX_W.pre)===0&&n.slice(-EX_W.post.length)===EX_W.post) return {role:'done',exact:true};
+  const near=[['teach',EX_W.teach,2],['pass',EX_W.pass,2],['great',EX_W.great,1]].map(([k,w,lim])=>({k,d:exLev(n,w),lim})).filter(x=>x.d<=x.lim).sort((a,b)=>a.d-b.d)[0];
+  return near?{role:near.k,exact:false}:{role:null,exact:false}; }
+function exCat(msg){ return exRole(msg).role; }
 /* run with answers in order; after they run out the program gets 100, so a loop that never ends still stops */
 function exRun(ws,answers){
   const r=sbRunFn(ws,(q,k)=>k<answers.length?answers[k]:'100');
@@ -1692,18 +1697,21 @@ function gradeScratchExam(work){
   const sayIn=b=>b.type==='sc_say'||b.type==='sc_saysecs';
   const sayText=b=>{ const t=[]; sbWalk(sbIn(b,'MSG')||{},x=>{ if(x.type==='sc_text') t.push(String(sbField(x,'TEXT')||'')); }); return t.join(''); };
   const allSays=F.inFlag.filter(sayIn), loopSays=inLoop.filter(sayIn);
-  const teachIn=loopSays.some(b=>EX_NORM(sayText(b))===EX_W.teach);
-  const hasGreat=allSays.some(b=>EX_NORM(sayText(b))===EX_W.great), hasPass=allSays.some(b=>EX_NORM(sayText(b))===EX_W.pass);
-  add('輸出','重複裡說「進行教學」（字要正確）',4,teachIn?4:0,teachIn?'':'在 repeat until 裡說「進行教學」，字要一模一樣');
-  add('輸出','說「剛好及格」和「很棒」（字要正確）',4,(hasPass?2:0)+(hasGreat?2:0),hasPass&&hasGreat?'':'if 裡說「剛好及格」，else 裡說「很棒」，字要一模一樣');
+  const teachIn=loopSays.some(b=>exCat(sayText(b))==='teach');
+  const hasGreat=allSays.some(b=>exCat(sayText(b))==='great'), hasPass=allSays.some(b=>exCat(sayText(b))==='pass');
+  add('輸出','重複裡說「進行教學」',4,teachIn?4:0,teachIn?'':'在 repeat until 裡說「進行教學」');
+  add('輸出','說「剛好及格」和「很棒」',4,(hasPass?2:0)+(hasGreat?2:0),hasPass&&hasGreat?'':'if 裡說「剛好及格」，else 裡說「很棒」');
+  /* typos: every say line whose words are close to 進行教學／剛好及格／很棒 but not exactly right costs 10 points */
+  const typos=allSays.map(sayText).filter(t=>{ const r=exRole(t); return r.role&&r.role!=='done'&&!r.exact; });
   /* test runs: 60 */
   const full=exTests(ws), fp=full.filter(t=>t.ok).length;
   add('執行測試','執行測試（8 組輸入，每組 7.5 分）',60,60*fp/full.length,`${fp} / ${full.length} 題正確`);
   const CJK=/[㐀-鿿]/; const units=[...F.texts,...F.varNames]; const zh=units.filter(t=>CJK.test(t));
   const english=units.length?Math.round(100*(units.length-zh.length)/units.length):0;
-  const groups={}; items.forEach(i=>{ const g=groups[i.group]||(groups[i.group]={got:0,max:0}); g.got+=i.got; g.max+=i.max; });
-  const total=Math.round(items.reduce((s,i)=>s+i.got,0));
-  const fixes=[]; items.filter(i=>i.got<i.max-1e-9&&i.note&&!/題正確$/.test(i.note)).forEach(i=>fixes.push(i.note));
+  const groups={}; items.forEach(i=>{ if(i.group==='文字') return; const g=groups[i.group]||(groups[i.group]={got:0,max:0}); g.got+=i.got; g.max+=i.max; });
+  if(typos.length) items.push({group:'文字',label:'說的話打錯字（一行扣 10 分）',max:0,got:-10*typos.length,note:'打錯字：'+typos.map(t=>'「'+t+'」').join('、')+'，應該是「進行教學」「剛好及格」「很棒」'});
+  const total=Math.max(0,Math.round(items.reduce((s,i)=>s+i.got,0)));
+  const fixes=typos.length?[items[items.length-1].note]:[]; items.filter(i=>i.group!=='文字'&&i.got<i.max-1e-9&&i.note&&!/題正確$/.test(i.note)).forEach(i=>fixes.push(i.note));
   full.filter(t=>!t.ok&&t.why).slice(0,2).forEach(t=>fixes.push(`${t.lab}：${t.why}`));
   const level=total>=90?'優秀':total>=75?'良好':total>=60?'及格':'需加強';
   return {task:'exam',total,level,items,groups,logic:[],full,fixes:[...new Set(fixes)],bad:[...bad],passed:total>=100,english,zhWords:[],enTips:[],facts:F};
