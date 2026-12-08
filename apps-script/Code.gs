@@ -604,7 +604,8 @@ function classImport_(req) {
 /* ---------- sign-in with 新北市教育局 OpenID (OpenID 2.0) ---------- */
 const NTPC_OP = 'https://openid.ntpc.edu.tw/OpenId/Provider';
 const NTPC_SREG = 'http://openid.net/extensions/sreg/1.1';
-const NTPC_HOURS = 4;   // a sign-in lasts this long
+const NTPC_HOURS = 4;   // a teacher's sign-in lasts this long
+const NTPC_STUDENT_HOURS = 1;   // a student's sign-in: one class period (the website signs students out after 50 minutes)
 function ntpcReturn_() { return ScriptApp.getService().getUrl() || ''; }
 /* is this return_to one of our own web app addresses? getUrl() often gives the …/dev address instead of the deployment's …/exec,
    so the deployment ids in NTPC_WEBAPP (optional) count too; with neither, any script.google.com web app address is accepted */
@@ -639,7 +640,7 @@ function ntpcLogin_(q) {
     c.put(k, '1', 21600); return true;
   });
   if (r.error) return { ok: false, error: r.error, why: r.why || '' };
-  const exp = Math.floor(Date.now() / 1000) + NTPC_HOURS * 3600;
+  const exp = Math.floor(Date.now() / 1000) + (r.role === '學生' ? NTPC_STUDENT_HOURS : NTPC_HOURS) * 3600;
   const body = b64_(JSON.stringify({ c: r.who.cls, s: r.who.seat, n: r.who.name, a: r.account, r: r.role, e: exp }));
   return { ok: true, email: r.account, who: r.who, role: r.role, exp: exp, token: 'ntpc.' + body + '.' + sign_(body) };
 }
@@ -1229,4 +1230,21 @@ function typingSubmit_(req) {
     tab_('繳交紀錄 Submissions', SUB_HEAD).appendRow([new Date(), UNITS.typing, who.cls, who.seat, who.name, r.wpm + ' WPM', r.score, r.passed ? 'Yes' : 'No', '', '', '', device]);
   }
   return Object.assign({ ok: true, result: r, test: t.test }, typingView_(t.who, t.test ? 'test' : t.via));
+}
+
+/* ---------- 保持清醒 Keep warm: run installKeepWarm once; every 5 minutes on school days 07:00–17:00 the script wakes up,
+   so the first sign-in of a class waits less. Google does not promise this helps every time. removeKeepWarm turns it off. ---------- */
+function keepWarm() {
+  const now = new Date(), day = Number(Utilities.formatDate(now, 'Asia/Taipei', 'u')), hour = Number(Utilities.formatDate(now, 'Asia/Taipei', 'H'));
+  if (day > 5 || hour < 7 || hour >= 17) return;
+  ntpcSecret_(); sheet_(); rootFolder_();
+  CacheService.getScriptCache().put('warm', String(now.getTime()), 600);
+}
+function installKeepWarm() {
+  removeKeepWarm();
+  ScriptApp.newTrigger('keepWarm').timeBased().everyMinutes(5).create();
+  Logger.log('已開啟：上學日 07:00–17:00 每 5 分鐘喚醒一次。Keep-warm is on.');
+}
+function removeKeepWarm() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'keepWarm') ScriptApp.deleteTrigger(t); });
 }
