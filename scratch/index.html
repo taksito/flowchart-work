@@ -1972,11 +1972,12 @@ function BuddyBot(o){
 (function(){
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SBT=['bmi','sum','pw','exam'].includes(window.SB_TASK)?window.SB_TASK:'score', EXAM=SBT==='exam';
+const SBT=['bmi','sum','pw','exam','free'].includes(window.SB_TASK)?window.SB_TASK:'score', EXAM=SBT==='exam', FREE=SBT==='free';
 const TC={
   score:{key:'blocklab-score-v1',title:'Scratch Pass or Fail',unit:'scratch',h1:'Scratch Lab: Pass or Fail',zh:'積木程式：成績及格判斷',eyebrow:'SCRATCH LAB · PASS OR FAIL · COMPLETE',ask:'Score 1?',says:['pass','fail'],tests:'✓ 8 / 8 tests passed 測試全數通過'},
   bmi:{key:'blocklab-bmi-v1',title:'Scratch BMI',unit:'scratch-bmi',h1:'Scratch Lab: BMI',zh:'積木程式：BMI 判斷',eyebrow:'SCRATCH LAB · BMI · COMPLETE',ask:'Height (m)?',says:['thin','normal','overweight','obesity'],tests:'✓ 8 / 8 BMI tests passed 測試全數通過'},
   pw:{key:'blocklab-pw-v1',title:'Scratch Password',unit:'scratch-pw',h1:'Scratch Lab: Password Check',zh:'積木程式：密碼檢查',eyebrow:'SCRATCH LAB · PASSWORD · COMPLETE',ask:'請輸入密碼',says:['密碼錯誤','歡迎使用本系統','輸入密碼錯誤3次，帳號已被鎖定'],cmp:'',vars:'password, count',tests:'✓ 6 / 6 tests passed 測試全數通過'},
+  free:{key:'blocklab-free-v1',title:'Scratch Free Play',unit:'scratch-free',h1:'Scratch Lab: Free Play',zh:'積木程式：自由創作',eyebrow:'',ask:'What is your name?',says:['Hello!'],cmp:10,vars:'x, total, count',tests:''},
   exam:{key:'blocklab-exam-v1',title:'Scratch Exam',unit:'exam',h1:'Scratch Exam',zh:'考試：補救教學成績',eyebrow:'',ask:'請輸入成績',says:[''],cmp:'',vars:'score',tests:''},
   sum:{key:'blocklab-sum-v1',title:'Scratch Summation',unit:'scratch-sum',h1:'Scratch Lab: 1 + 2 + … + n',zh:'積木程式：1 加到 n',eyebrow:'SCRATCH LAB · SUMMATION · COMPLETE',ask:'n?',says:[],cmp:'',vars:'n, sum, i',tests:'✓ 8 / 8 tests passed 測試全數通過'}}[SBT];
 const KEY=TC.key, META_KEY='blocklab-meta', TITLE=TC.title;
@@ -2050,7 +2051,7 @@ const toolbox={kind:'categoryToolbox',contents:[
     {kind:'block',type:'sc_add',inputs:{A:N(''),B:N('')}},{kind:'block',type:'sc_sub',inputs:{A:N(''),B:N('')}},{kind:'block',type:'sc_mul',inputs:{A:N(''),B:N('')}},{kind:'block',type:'sc_div',inputs:{A:N(''),B:N(4)}},
     {kind:'block',type:'sc_gt',inputs:{A:T(''),B:N(TC.cmp??60)}},{kind:'block',type:'sc_lt',inputs:{A:T(''),B:N(TC.cmp??60)}},{kind:'block',type:'sc_eq',inputs:{A:T(''),B:N(TC.cmp??60)}},
     {kind:'block',type:'sc_and'},{kind:'block',type:'sc_or'},{kind:'block',type:'sc_not'},
-    {kind:'block',type:'sc_join',inputs:{A:T(SBT==='sum'?'Sum: ':EXAM?'':'Average: '),B:T('')}},{kind:'block',type:'sc_round',inputs:{A:N('')}}]},
+    {kind:'block',type:'sc_join',inputs:{A:T(SBT==='sum'?'Sum: ':EXAM||FREE?'':'Average: '),B:T('')}},{kind:'block',type:'sc_round',inputs:{A:N('')}}]},
   {kind:'category',name:'Control 控制',categorystyle:'control',contents:[{kind:'block',type:'sc_ifelse'},{kind:'block',type:'sc_if'},{kind:'block',type:'sc_repeat',inputs:{TIMES:N(SBT==='sum'?10:4)}},{kind:'block',type:'sc_until'},{kind:'block',type:'sc_wait',inputs:{SECS:N(1)}},{kind:'block',type:'sc_stop'}]},
   {kind:'category',name:'Looks 外觀',categorystyle:'looks',contents:TC.says.length?[...TC.says.map(t=>({kind:'block',type:'sc_say',inputs:{MSG:T(t)}})),{kind:'block',type:'sc_saysecs',inputs:{MSG:T(TC.says[0]),SECS:N(2)}}]:[{kind:'block',type:'sc_say',inputs:{MSG:T('')}},{kind:'block',type:'sc_say',inputs:{MSG:{shadow:{type:'sc_text',fields:{TEXT:''}},block:{type:'sc_join',inputs:{A:T('Sum: '),B:T('')}}}}}]},
 ]};
@@ -2207,7 +2208,7 @@ renderMonitors({},'');
 const STEPS=SBT==='pw'?['Flag','Set','Ask','Repeat until','Inside','If else','Say','Test']:SBT==='bmi'?['Flag','Ask','Save','BMI','If','Cut-offs','Say','Test']:SBT==='sum'?['Flag','Ask','Save n','Repeat','Count','Add','Say','Test']:['Flag','Ask','Save','Total','Average','If','Say','Test'];
 const B=s=>`<b>${s}</b>`;
 let helpT=null, lastKey='', helpFocus=null, lastDone=null;
-function scheduleHelp(){ if(EXAM) return; clearTimeout(helpT); helpT=setTimeout(updateHelp,150); }
+function scheduleHelp(){ if(EXAM||FREE) return; clearTimeout(helpT); helpT=setTimeout(updateHelp,150); }
 function computeHelp(){ return SBT==='bmi'?computeHelpBMI():SBT==='sum'?computeHelpSum():SBT==='pw'?computeHelpPw():computeHelpScore(); }
 function computeHelpScore(){
   const j=wsJSON(), done=Array(8).fill(false); let cur=null;
@@ -2352,7 +2353,7 @@ function updateHelp(){
   $('#buddy').classList.toggle('done',cur.i===8);
   if(cur.focus!==helpFocus){ helpFocus=cur.focus; if(helpFocus){ const b=ws.getBlockById(helpFocus); if(b){ try{ b.select(); }catch(e){} } } }
 }
-const BOT=EXAM?{say(){},done(){}}:BuddyBot({panel:$('#buddy'),mode:'walk',activity:[$('#blocks')]});
+const BOT=EXAM||FREE?{say(){},done(){}}:BuddyBot({panel:$('#buddy'),mode:'walk',activity:[$('#blocks')]});
 /* short tips from the robot: how to watch values on the stage */
 const tipAt={};
 function tip(k,en,zh){ const now=Date.now(); if(tipAt[k]&&now-tipAt[k]<20000) return; tipAt[k]=now; BOT.say(en,zh,4500); }
@@ -2433,7 +2434,7 @@ $('#bCheck').onclick=openCheck;
 
 /* ---------- submit to Google Drive ---------- */
 const CFG=window.FLOW_CONFIG||{}, SUBMIT_URL=String(CFG.submitUrl||'').trim();
-const canSubmit=!window.claude&&/^https:\/\/script\.google(usercontent)?\.com\//.test(SUBMIT_URL);
+const canSubmit=!FREE&&!window.claude&&/^https:\/\/script\.google(usercontent)?\.com\//.test(SUBMIT_URL);
 const LOGIN=canSubmit&&(CFG.ntpcOpenId||String(CFG.googleClientId||'').trim())?(CFG.ntpcOpenId?NtpcLogin:GLogin)({clientId:String(CFG.googleClientId||'').trim(),domain:CFG.emailDomain,url:SUBMIT_URL,box:$('#sbLogin'),
   optional:!CFG.loginRequired, onOut:()=>{ whoBox(); mineUI(); },
   onUser:u=>{ meta.cls=u.cls; meta.seat=u.seat; meta.name=u.name; saveMeta(); fillWho('sb'); whoBox(); $('#sbStatus').textContent=''; $('#sbStatus').classList.remove('err'); mineUI(); if(pendingMine){ pendingMine=false; loadMine(false); } }}):null;
@@ -2482,6 +2483,13 @@ $('#bDoSubmit').onclick=async()=>{ const st=$('#sbStatus'), btn=$('#bDoSubmit');
     fail(res&&res.error==='bad_unit'?'Your teacher needs to update the Google script first. 老師的雲端程式還沒更新，請先用「下載作業檔」交。':'The server said no. 雲端拒絕了這次繳交。'+(res&&res.error?`（${res.error}）`:''));
   }catch(e){ fail('Cannot reach Google Drive. Use “下載作業檔” instead. 連不上雲端，請改用「下載作業檔」。'); } };
 if(canSubmit&&!EXAM) $('#bSubmit').hidden=false;
+/* ---------- free play 自由創作: no task, no helper, no grading; save and open files only ---------- */
+if(FREE){
+  ['#buddy','#bCheck','#bSubmit'].forEach(q=>{ const el=$(q); if(el) el.hidden=true; });
+  $('#bDownload').textContent='下載檔案';
+  const q=$('#examQ'); q.hidden=false;
+  q.innerHTML=`<h2>Free play 自由創作</h2><ol><li>Drag any blocks and build your own program. 拖拉任何積木，做出自己的程式。</li><li>Press Run, or click a block to run just that stack. 按 Run 執行，或直接點積木試試看。</li><li>Tick ☐ next to a variable to watch it on the stage. 在變數旁打勾，就能在舞台上看到它的值。</li><li>Your work is kept in this browser; use 下載檔案 to take it home. 作品存在這台電腦的瀏覽器裡；要帶走請按「下載檔案」。</li></ol><p class="en">Nothing here is graded or handed in. 這裡不計分、也不用繳交。</p>`;
+}
 $('#bSubmit').onclick=openSubmit; $('#bCkSubmit').onclick=openSubmit;
 
 /* ---------- Scratch exam 考試: today's code, a ticket, hand in; the teacher sees the code and the class's scores ---------- */
