@@ -40,9 +40,13 @@ const CONFIG = {
   EXAM_FOLDER: 'Scratch 考試 Exam',     // 考試作品的資料夾（在作業資料夾裡面）
   DRAFT_FOLDER: '考試流程圖暫存 Exam Drafts',   // 學生考前暫存的流程圖
   EXAM_HOURS: 3,                       // 輸入考試密碼後，可以作答、繳交多久（小時）
+  TYPING_TAB: '英打寒假作業 Typing',     // 115學年度七年級寒假作業：每次打字的紀錄（含電腦代號）
 };
 
-const UNITS = { dog: 'Dog Talk', score: 'Pass or Fail', bmi: 'BMI', sum: 'Summation', scratch: 'Scratch Pass or Fail', 'scratch-bmi': 'Scratch BMI', 'scratch-sum': 'Scratch Summation', 'scratch-pw': 'Scratch Password', exam: 'Scratch 考試 Exam' };   /* exam: its folder is CONFIG.EXAM_FOLDER */
+const UNITS = { dog: 'Dog Talk', score: 'Pass or Fail', bmi: 'BMI', sum: 'Summation', scratch: 'Scratch Pass or Fail', 'scratch-bmi': 'Scratch BMI', 'scratch-sum': 'Scratch Summation', 'scratch-pw': 'Scratch Password', exam: 'Scratch 考試 Exam', typing: '英打寒假作業 Typing' };   /* exam: its folder is CONFIG.EXAM_FOLDER */
+/* units with no work file in Drive: handed in = a line in the submission log (the typing homework keeps its records in CONFIG.TYPING_TAB) */
+const NOFILE_UNITS = { typing: 1 };
+function fileUnits_() { return Object.keys(UNITS).filter(function (u) { return !NOFILE_UNITS[u]; }); }
 /* Units added later work without changing this file: any short lowercase name is accepted. */
 function unitName_(u) { return UNITS[u] || (/^[a-z][a-z0-9-]{1,30}$/.test(String(u || '')) ? String(u) : null); }
 const SUB_HEAD = ['繳交時間 Time', '單元 Unit', '班級 Class', '座號 No.', '姓名 Name', '作品 Title', '自我批改分數 Self-check', '達成 Passed', '英文使用率 English %', '檔案 File', 'Email', '電腦代號 Device'];
@@ -110,6 +114,9 @@ function doPost(e) {
   if (req.action === 'exam_code' || req.action === 'exam_enter' || req.action === 'exam_list' || req.action === 'draft_get') {
     try { return json_(req.action === 'exam_code' ? examCode_(req) : req.action === 'exam_enter' ? examEnter_(req) : req.action === 'exam_list' ? examList_(req) : draftGet_(req)); } catch (err) { return json_({ ok: false, error: 'server_error', message: String(err) }); }
   }
+  if (req.action === 'typing_enter' || req.action === 'typing_top') {
+    try { return json_(req.action === 'typing_enter' ? typingEnter_(req) : typingTop_(req)); } catch (err) { return json_({ ok: false, error: 'server_error', message: String(err) }); }
+  }
   if (req.action === 'whoami') {
     try { return json_(whoami_(req)); } catch (err) { return json_({ ok: false, error: 'server_error', message: String(err) }); }
   }
@@ -131,6 +138,7 @@ function doPost(e) {
     if (req.action === 'exam_submit') return json_(examSubmit_(req));
     if (req.action === 'exam_save') return json_(examSave_(req));
     if (req.action === 'draft_save') return json_(draftSave_(req));
+    if (req.action === 'typing_submit') return json_(typingSubmit_(req));
     return json_({ ok: false, error: 'unknown_action' });
   } catch (err) {
     return json_({ ok: false, error: 'server_error', message: String(err) });
@@ -182,7 +190,7 @@ function submit_(req) {
 
 function list_(req) {
   if (String(req.key || '') !== CONFIG.TEACHER_KEY) return { ok: false, error: 'bad_key' };
-  const units = req.unit && unitName_(req.unit) ? [req.unit] : Object.keys(UNITS);
+  const units = req.unit && unitName_(req.unit) && !NOFILE_UNITS[req.unit] ? [req.unit] : fileUnits_();
   const cls = req.cls === OTHER ? OTHER : clean_(req.cls);
   const known = knownClasses_();
   const works = [];
@@ -207,7 +215,7 @@ function list_(req) {
 /* names of every submitted file (no contents), so the desk can show progress while it loads them */
 function index_(req) {
   if (String(req.key || '') !== CONFIG.TEACHER_KEY) return { ok: false, error: 'bad_key' };
-  const units = req.unit && unitName_(req.unit) ? [req.unit] : Object.keys(UNITS), items = [];
+  const units = req.unit && unitName_(req.unit) && !NOFILE_UNITS[req.unit] ? [req.unit] : fileUnits_(), items = [];
   units.forEach(function (u) {
     const files = unitFolder_(u).getFiles();
     while (files.hasNext()) { const f = files.next(); if (/\.json$/i.test(f.getName())) items.push({ unit: u, file: f.getName() }); }
@@ -434,6 +442,7 @@ function mineUnits_(who, subRows, scoreRows, names, manualRows) {
     if (out[u].self !== '') return;
     const x = byNameRow[u]; out[u].time = iso(x[0]); out[u].self = score_(x[6]); out[u].passed = String(x[7]) === 'Yes';
   });
+  Object.keys(out).forEach(function (u) { if (NOFILE_UNITS[u] && out[u].time !== '') out[u].submitted = true; });
   for (let r = 1; r < scoreRows.length; r++) {
     const x = scoreRows[r], u = byName[String(x[0])];
     if (!u || seatKey(x[1], x[2]) !== me) continue;
@@ -1125,4 +1134,99 @@ function draftGet_(req) {
   if (!list.length) return { ok: false, error: 'none' };
   const i = Math.max(0, Math.min(list.length - 1, Number(req.index) || 0));
   return { ok: true, versions: list, index: i, work: data.versions[i].work };
+}
+
+/* ---------- 115學年度七年級寒假作業：英文打字 Typing ----------
+   Students sign in with 新北市 OpenID, or type class, seat and name, which must match the 名單 Roster tab.
+   The page sends what was typed and how long it took; the score is worked out here, not in the browser. */
+const TYPING_TEXT = 'Books are the quietest and most constant of friends; they are the most accessible and wisest of counselors, and the most patient of teachers.';
+const TYPING_PASS = 16;     // words per minute to pass (a word = 5 characters typed correctly)
+const TYPING_HOURS = 6;     // a sign-in for the typing page lasts this long
+const TYPING_HEAD = ['時間 Time', '班級 Class', '座號 No.', '姓名 Name', '速度 WPM', '正確率 Accuracy %', '秒數 Seconds', '錯字 Errors', '及格 Passed', '分數 Score', '電腦代號 Device', '登入方式 Sign-in', '按鍵數 Keys'];
+function typingRows_() { const sh = sheet_().getSheetByName(CONFIG.TYPING_TAB); return sh ? sh.getDataRange().getValues() : []; }
+/* Pure: what was typed + milliseconds -> the result. Passed = 100; below the pass line scales up to 59. */
+function typingScore_(typed, ms, text, pass) {
+  text = text || TYPING_TEXT; pass = pass || TYPING_PASS;
+  let correct = 0;
+  for (let i = 0; i < text.length; i++) if (typed.charAt(i) === text.charAt(i)) correct++;
+  const min = ms / 60000, wpm = min > 0 ? Math.round(correct / 5 / min * 10) / 10 : 0;
+  const passed = wpm >= pass;
+  return { wpm: wpm, acc: Math.round(correct / text.length * 1000) / 10, sec: Math.round(ms / 100) / 10, errors: text.length - correct,
+    passed: passed, score: passed ? 100 : Math.min(59, Math.floor(wpm / pass * 60)) };
+}
+/* Pure: every attempt -> each student's best and the fastest 10 (class and seat only, never names) */
+function typingStats_(rows) {
+  const best = {};
+  (rows || []).slice(1).forEach(function (r) {
+    const cls = String(r[1]).trim(), seat = String(Number(r[2]) || ''), wpm = Number(r[4]);
+    if (!cls || !seat || !isFinite(wpm)) return;
+    const k = cls + '-' + seat, t = r[0] instanceof Date ? r[0].getTime() : Date.parse(r[0]) || 0;
+    if (!best[k] || wpm > best[k].wpm || (wpm === best[k].wpm && t < best[k].t)) best[k] = { cls: cls, seat: seat, wpm: wpm, acc: Number(r[5]) || 0, passed: String(r[8]) === 'Yes', t: t, times: (best[k] ? best[k].times : 0) };
+    best[k].times++;
+  });
+  const top = Object.keys(best).map(function (k) { return best[k]; })
+    .sort(function (a, b) { return b.wpm - a.wpm || a.t - b.t; }).slice(0, 10)
+    .map(function (x) { return { cls: x.cls, seat: x.seat, wpm: x.wpm }; });
+  return { best: best, top: top };
+}
+function typingTicket_(t) {
+  const p = String(t || '').split('.');
+  if (p.length !== 3 || p[0] !== 'typing' || sign_('typing|' + p[1]) !== p[2]) return { error: 'bad_ticket' };
+  let d; try { d = JSON.parse(unb64_(p[1])); } catch (err) { return { error: 'bad_ticket' }; }
+  if (Number(d.e) * 1000 < Date.now()) return { error: 'ticket_expired' };
+  return { via: d.v, test: d.v === 'test', who: who_({ cls: d.c, seat: d.s, name: d.n }) };
+}
+function typingView_(who, via) {
+  const st = typingStats_(typingRows_()), k = who.cls + '-' + String(Number(who.seat) || '');
+  const b = st.best[k] ? { wpm: st.best[k].wpm, acc: st.best[k].acc, passed: st.best[k].passed, times: st.best[k].times } : null;
+  return { text: TYPING_TEXT, pass: TYPING_PASS, top: st.top, best: via === 'test' ? null : b };
+}
+/* sign in: an OpenID sign-in, or class + seat + name checked against the roster (a teacher's OpenID gives a try-out that saves nothing) */
+function typingEnter_(req) {
+  let who, via;
+  if (req.idToken) {
+    const v = verify_(req.idToken);
+    if (v.error) return { ok: false, error: v.error };
+    if (v.who.cls && v.who.seat) { who = v.who; via = 'OpenID'; }
+    else { who = who_({ name: v.who.name || 'Teacher' }); via = 'test'; }
+  } else {
+    const cls = clean_(req.cls), seat = String(Number(req.seat) || ''), name = String(req.name || '').replace(/\s+/g, '');
+    if (!/^\d+$/.test(cls) || !seat || !name) return { ok: false, error: 'no_name' };
+    const cache = CacheService.getScriptCache(), mk = 'tyfail:' + cls + '-' + seat, all = Number(cache.get('tyfail:all') || 0), mine = Number(cache.get(mk) || 0);
+    if (mine >= 8 || all >= 300) return { ok: false, error: 'too_many' };
+    const roster = rosterRows_();
+    if (!roster || !roster.length) return { ok: false, error: 'no_roster' };
+    const x = roster.filter(function (r) { return r.cls === cls && String(Number(r.seat)) === seat; })[0];
+    if (!x || String(x.name).replace(/\s+/g, '') !== name) {
+      cache.put(mk, String(mine + 1), 600); cache.put('tyfail:all', String(all + 1), 600);
+      return { ok: false, error: 'not_in_roster', left: Math.max(0, 7 - mine) };
+    }
+    who = who_({ cls: cls, seat: seat, name: x.name }); via = '名單 Roster';
+  }
+  const exp = Math.floor(Date.now() / 1000) + TYPING_HOURS * 3600;
+  const body = b64_(JSON.stringify({ c: who.cls, s: who.seat, n: who.name, v: via, e: exp }));
+  return Object.assign({ ok: true, who: who, via: via, test: via === 'test', exp: exp, ticket: 'typing.' + body + '.' + sign_('typing|' + body) }, typingView_(who, via));
+}
+function typingTop_(req) {
+  const t = typingTicket_(req.ticket);
+  if (t.error) return { ok: false, error: t.error };
+  return Object.assign({ ok: true }, typingView_(t.who, t.via));
+}
+function typingSubmit_(req) {
+  const t = typingTicket_(req.ticket);
+  if (t.error) return { ok: false, error: t.error };
+  const typed = String(req.typed || ''), ms = Number(req.ms);
+  if (typed.length !== TYPING_TEXT.length) return { ok: false, error: 'not_done' };
+  if (!isFinite(ms) || ms < 5000 || ms > 3600000) return { ok: false, error: 'bad_time' };
+  const r = typingScore_(typed, ms);
+  if (r.wpm > 200) return { ok: false, error: 'too_fast' };
+  const device = /^PC-[A-Z0-9]{4}$/.test(String(req.device || '')) ? String(req.device) : '';
+  const keys = Math.max(0, Math.min(100000, Math.floor(Number(req.keys) || 0)));
+  if (!t.test) {
+    const who = t.who;
+    tab_(CONFIG.TYPING_TAB, TYPING_HEAD).appendRow([new Date(), who.cls, who.seat, who.name, r.wpm, r.acc, r.sec, r.errors, r.passed ? 'Yes' : 'No', r.score, device, t.via, keys]);
+    /* the Gradebook and My Scores read it like any unit: the highest score counts */
+    tab_('繳交紀錄 Submissions', SUB_HEAD).appendRow([new Date(), UNITS.typing, who.cls, who.seat, who.name, r.wpm + ' WPM', r.score, r.passed ? 'Yes' : 'No', '', '', '', device]);
+  }
+  return Object.assign({ ok: true, result: r, test: t.test }, typingView_(t.who, t.test ? 'test' : t.via));
 }

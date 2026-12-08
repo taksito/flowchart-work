@@ -168,7 +168,7 @@ const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>
 const CFG=window.FLOW_CONFIG||{}, URL_=String(CFG.submitUrl||'').trim();
 /* every assignment page, in the order of the home page; config.js "assignments" picks which ones count */
 const PAGES={dog:['Dog Talk','小狗對話 流程圖','dog/'],score:['Pass or Fail Tool','成績及格判斷 流程圖','score/'],bmi:['BMI Drawing Tool','BMI 流程圖','bmi/'],sum:['Summation Tool','1 加到 n 流程圖','sum/'],
-  scratch:['Scratch: Pass or Fail','積木：成績及格判斷','scratch/'],'scratch-bmi':['Scratch: BMI','積木：BMI 判斷','scratch-bmi/'],'scratch-sum':['Scratch: 1 + … + n','積木：1 加到 n','scratch-sum/'],'scratch-pw':['Scratch: Password Check','積木：密碼檢查','scratch-pw/'],exam:['Scratch Exam','考試：補救教學成績','exam/']};
+  scratch:['Scratch: Pass or Fail','積木：成績及格判斷','scratch/'],'scratch-bmi':['Scratch: BMI','積木：BMI 判斷','scratch-bmi/'],'scratch-sum':['Scratch: 1 + … + n','積木：1 加到 n','scratch-sum/'],'scratch-pw':['Scratch: Password Check','積木：密碼檢查','scratch-pw/'],exam:['Scratch Exam','考試：補救教學成績','exam/'],typing:['Winter Homework: English Typing','115學年度七年級寒假作業：英文打字','typing/']};
 const ORDER=(Array.isArray(CFG.assignments)&&CFG.assignments.length?CFG.assignments:Object.keys(PAGES)).filter(u=>PAGES[u]);
 const st=(t,bad)=>{ $('#st').textContent=t||''; $('#st').classList.toggle('err',!!bad); };
 const when=t=>{ const d=new Date(t); return isNaN(d)?'':d.toLocaleString('zh-TW',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}); };
@@ -238,7 +238,7 @@ function show(res){
     }
     const note=x.source==='auto'&&res.scores&&(x.comment||x.fixes)?`<div class="note">${x.comment?'<b>Comment 評語：</b>'+e(x.comment):''}${x.comment&&x.fixes?'<br>':''}${x.fixes?'<b>Fix 需要修正：</b>'+e(x.fixes):''}</div>`
       :x.mcomment?`<div class="note"><b>Comment 評語：</b>${e(x.mcomment)}</div>`:'';
-    const act=x.unit==='exam'?'':x.submitted?`<a class="btn" href="${href}?load=mine" title="打開你上次交的作業來修改">Open 打開修改 →</a>`:x.source!=='missing'?`<a class="btn" href="${href}" title="這份作業是在學習吧交的，網站上沒有檔案可以載入">Open 打開作業 →</a>`:`<a class="btn warn" href="${href}">Make it up 去補交 →</a>`;
+    const act=x.unit==='exam'?'':x.unit==='typing'?`<a class="btn${x.source==='missing'?' warn':''}" href="${href}">${x.source==='missing'?'Start 開始打字 →':'Practise again 再練一次 →'}</a>`:x.submitted?`<a class="btn" href="${href}?load=mine" title="打開你上次交的作業來修改">Open 打開修改 →</a>`:x.source!=='missing'?`<a class="btn" href="${href}" title="這份作業是在學習吧交的，網站上沒有檔案可以載入">Open 打開作業 →</a>`:`<a class="btn warn" href="${href}">Make it up 去補交 →</a>`;
     return `<div class="item${x.source==='missing'&&x.unit!=='exam'?' missing':''}"><h3>${e(P[0])}<small>${e(P[1])}</small></h3><div class="act">${act}</div><div class="meta">${meta.join('')}</div>${note}</div>`;
   }).join('')||'<p class="empty">No assignments yet. 目前沒有作業。</p>';
   st(miss.length?'Finish the missing work, then press Submit 繳交 on that page. 完成缺交的作業後，在作業頁按「Submit 繳交」。':exMiss.length?'Finish the missing work and tell your teacher. 完成缺交的作業後，記得告訴老師。':'All handed in. Great job! 全部都交了，很棒！');

@@ -18,6 +18,7 @@ A bilingual (English / 中文) flowchart assignment for junior-high students: dr
 | Grading Desk 批改台 | `grader/` | Teachers 教師 |
 | Gradebook 成績登錄 | `teach/` | Teachers, signed in with 新北市 OpenID + teacher password 教師 |
 | My Scores 我的成績 | `me/` | Students, signed in with 新北市 OpenID 學生（新北市 OpenID 登入） |
+| Winter Homework: English Typing 115學年度七年級寒假作業：英文打字 | `typing/` | Students: 新北市 OpenID, or class + seat + name checked against the 名單 Roster tab 學生 |
 
 Live site 網址：https://taksito.github.io/flowchart-work/
 
