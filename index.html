@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Flowchart Drawing Tool 流程圖繪製工具</title>
+<title>Zhongxiao IT Course 忠孝國中資訊科技課程</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap">
@@ -54,13 +54,53 @@ footer{margin-top:40px;font-size:12px;color:var(--muted)}
 a.plan-btn{display:flex;align-items:center;gap:10px;background:var(--soft);border:1px dashed var(--accent);border-radius:12px;padding:10px 14px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;transition:border-color .15s,background .15s}
 a.plan-btn:hover,a.plan-btn:focus-visible{border-style:solid;background:var(--panel);outline:none}
 a.plan-btn svg{width:26px;height:26px;color:var(--accent);flex:0 0 auto}a.plan-btn span{flex:1;line-height:1.3}a.plan-btn small{display:block;font-size:12px;color:var(--muted);font-weight:400}a.plan-btn b{color:var(--accent)}
-@media (prefers-reduced-motion:reduce){a.card{transition:none}}
+html{scroll-behavior:smooth}
+h2.choose{scroll-margin-top:76px}
+main>p.lead{margin-top:8px}
+a.winter{display:flex;align-items:center;gap:14px;margin-top:22px;padding:16px 20px;border-radius:14px;text-decoration:none;color:inherit;background:linear-gradient(135deg,rgba(214,120,40,.14),rgba(23,121,90,.10));border:1.5px solid #d67828;transition:transform .15s}
+a.winter:hover,a.winter:focus-visible{transform:translateY(-2px);outline:none}
+.wbadge{flex:0 0 auto;background:#d67828;color:#fff;font-weight:700;border-radius:999px;padding:3px 12px;font-size:14px}
+.wtext{flex:1;min-width:0;display:flex;flex-direction:column}.wtext b{font-size:18px}.wtext small{color:var(--muted);font-size:14px}
+a.winter .go{color:#d67828;font-weight:700;white-space:nowrap}
+nav.jump{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;margin:18px calc(-1*max(16px,env(safe-area-inset-left,0px))) 0;padding:10px max(16px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--line);scrollbar-width:thin}
+nav.jump a{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;line-height:1.2;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;font-weight:500;font-size:14px}
+nav.jump a small{font-size:11px;color:var(--muted);font-weight:400}
+nav.jump a:hover,nav.jump a:focus-visible{border-color:var(--accent);color:var(--accent);outline:none}
+nav.jump a.hot{border-color:#d67828}nav.jump a.hot small{color:#d67828}
+nav.jump a.me{background:var(--soft);border-color:var(--accent)}
+details.about{margin-top:16px}
+details.about summary{cursor:pointer;color:var(--muted);font-size:14px;padding:4px 0}
+details.about summary:hover{color:var(--accent)}
+details.about .intro{margin-top:10px}
+@media (max-width:560px){a.winter{flex-wrap:wrap}a.winter .go{width:100%}}
+@media (prefers-reduced-motion:reduce){a.card,a.winter{transition:none}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <main>
-  <div class="eyebrow">FLOWCHART DRAWING TOOL</div>
-  <h1>Flowchart Drawing Tool<small>流程圖繪製工具</small></h1>
+  <div class="eyebrow">ZHONGXIAO JHS · GRADE 7 · IT</div>
+  <h1>Zhongxiao IT Course<small>新北市忠孝國中 七年級資訊科技課程</small></h1>
+  <p class="lead">Lessons, flowchart and Scratch assignments, exams and spreadsheet practice in one place. 課程、流程圖與 Scratch 作業、考試和試算表練習都在這裡。</p>
+
+  <a class="winter" href="typing/">
+    <span class="wbadge">寒假作業</span>
+    <span class="wtext"><b>Winter Homework: English Typing</b><small>115學年度七年級寒假作業：英文打字，16 WPM 及格，寒假期間完成</small></span>
+    <span class="go">Start 開始 →</span>
+  </a>
+
+  <nav class="jump" aria-label="Jump to 快速導覽">
+    <a href="#lessons">Lessons<small>課程</small></a>
+    <a href="#flow">Flowchart<small>流程圖</small></a>
+    <a href="#scratch">Scratch<small>積木</small></a>
+    <a href="#exam">Exam<small>考試</small></a>
+    <a href="#sheet">Sheet<small>試算表</small></a>
+    <a href="#winter" class="hot">Winter<small>寒假作業</small></a>
+    <a href="me/" class="me">My Scores<small>我的成績</small></a>
+    <a href="#teachers">Teachers<small>老師</small></a>
+  </nav>
+
+  <details class="about">
+    <summary>About the flowchart tool 流程圖繪製工具介紹</summary>
   <section class="intro" aria-label="About 介紹">
     <div class="text">
       <p class="lead">A simple online tool for drawing flowcharts. Pick a shape, drop it on the canvas, connect the steps with arrows, and save your work. No installing. Signing in is optional. 這是一個線上流程圖繪製工具：選好圖形、放到畫布上、用箭頭把步驟接起來，就能存檔。不用安裝；可以用校務行政帳號登入（選用），登入後還能查自己的成績。</p>
@@ -83,6 +123,7 @@ a.plan-btn svg{width:26px;height:26px;color:var(--accent);flex:0 0 auto}a.plan-b
       <circle class="dot" cx="110" cy="58" r="3"/><circle class="dot" cx="162" cy="140" r="3"/>
     </svg>
   </section>
+  </details>
 
   <a class="card mine" href="me/">
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--accent)" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/><path d="M15.5 4.5l1.5 1.5 3-3"/></svg>
@@ -91,7 +132,7 @@ a.plan-btn svg{width:26px;height:26px;color:var(--accent);flex:0 0 auto}a.plan-b
     <span class="go">Sign in 登入查詢 →</span>
   </a>
 
-  <h2 class="choose">Lessons<small>課程：先學，再畫</small></h2>
+  <h2 class="choose" id="lessons">Lessons<small>課程：先學，再畫</small></h2>
   <p class="sub">Learn the idea step by step, then draw and hand in on this site. 一步一步學概念，最後在這個網站畫圖、繳交。</p>
   <div class="grid lessons">
     <a class="card" href="learn/u1/">
@@ -123,7 +164,7 @@ a.plan-btn svg{width:26px;height:26px;color:var(--accent);flex:0 0 auto}a.plan-b
     </a>
   </div>
 
-  <h2 class="choose">Flowchart assignments<small>流程圖作業</small></h2>
+  <h2 class="choose" id="flow">Flowchart assignments<small>流程圖作業</small></h2>
   <p class="sub">Do them in order. 依序完成下面的作業。</p>
   <div class="grid">
     <a class="card" href="dog/">
@@ -151,7 +192,7 @@ a.plan-btn svg{width:26px;height:26px;color:var(--accent);flex:0 0 auto}a.plan-b
       <span class="go">Open 開啟 →</span>
     </a>
   </div>
-  <h2 class="choose">Scratch Lab<small>Scratch 積木程式區</small></h2>
+  <h2 class="choose" id="scratch">Scratch Lab<small>Scratch 積木程式區</small></h2>
   <p class="sub">Build the same tasks with Scratch-style blocks. 用 Scratch 風格的積木寫出同樣的題目。</p>
   <div class="grid">
     <a class="card" href="scratch/">
@@ -192,7 +233,7 @@ a.plan-btn svg{width:26px;height:26px;color:var(--accent);flex:0 0 auto}a.plan-b
     <li>Otherwise, type your name and press “下載作業檔” to save a .json file, then upload it where your teacher tells you. 沒有的話，按「下載作業檔」存成 .json 檔，交到老師指定的地方。</li>
     <li>To keep working later, use “開啟檔案”. 下次要接著畫，用「開啟檔案」。</li>
   </ol>
-  <h2 class="choose">Exam<small>考試：補救教學成績</small></h2>
+  <h2 class="choose" id="exam">Exam<small>考試：補救教學成績</small></h2>
   <p class="sub">Draw the flowchart before the exam, then build the Scratch program on exam day. 考前先畫流程圖，考試當天輸入老師公布的密碼做 Scratch。</p>
   <div class="grid">
     <a class="card" href="exam-flow/">
@@ -209,7 +250,7 @@ a.plan-btn svg{width:26px;height:26px;color:var(--accent);flex:0 0 auto}a.plan-b
     </a>
   </div>
 
-  <h2 class="choose">Spreadsheet<small>試算表教學</small></h2>
+  <h2 class="choose" id="sheet">Spreadsheet<small>試算表教學</small></h2>
   <p class="sub">Practise spreadsheet formulas on a real-looking sheet: SUM, AVERAGE, IF and RANK. 在模擬的試算表上練習公式：加總、平均、及格判斷與名次。</p>
   <div class="grid">
     <a class="card" href="sheet/">
@@ -226,7 +267,18 @@ a.plan-btn svg{width:26px;height:26px;color:var(--accent);flex:0 0 auto}a.plan-b
     </a>
   </div>
 
-  <h2 class="choose">For teachers<small>老師工具</small></h2>
+  <h2 class="choose" id="winter">Winter Homework<small>115學年度七年級寒假作業</small></h2>
+  <p class="sub">Finish it during the winter break; your best result counts. 寒假期間完成，成績取最高的一次。</p>
+  <div class="grid">
+    <a class="card" href="typing/">
+      <div class="top"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--accent)" stroke-width="1.5"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M6 13h.01M18 13h.01M8 14.5h8"/></svg><span class="num">WINTER</span></div>
+      <h2>English Typing<small>英文打字練習（16 WPM 及格）</small></h2>
+      <p>Read the instructions, sign in, and type one sentence. Your speed shows as you type. 先看作業說明，登入後打完一段英文，打字時會即時顯示速度。</p>
+      <span class="go">Start 開始 →</span>
+    </a>
+  </div>
+
+  <h2 class="choose" id="teachers">For teachers<small>老師工具</small></h2>
   <p class="sub">Grade work and enter scores. 批改作業、登錄成績。</p>
   <div class="grid">
     <a class="card" href="grader/">
@@ -240,16 +292,6 @@ a.plan-btn svg{width:26px;height:26px;color:var(--accent);flex:0 0 auto}a.plan-b
       <h2>Gradebook<small>成績登錄</small></h2>
       <p>For teachers. Enter scores for work graded by hand (e.g. 學習吧) and change final scores. 教師使用：登錄學習吧等人工批改的成績、調整最後成績。</p>
       <span class="go">Open 開啟 →</span>
-    </a>
-  </div>
-  <h2 class="choose">Winter Homework<small>115學年度七年級寒假作業</small></h2>
-  <p class="sub">Finish it during the winter break; your best result counts. 寒假期間完成，成績取最高的一次。</p>
-  <div class="grid">
-    <a class="card" href="typing/">
-      <div class="top"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--accent)" stroke-width="1.5"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M6 13h.01M18 13h.01M8 14.5h8"/></svg><span class="num">WINTER</span></div>
-      <h2>English Typing<small>英文打字練習（16 WPM 及格）</small></h2>
-      <p>Read the instructions, sign in, and type one sentence. Your speed shows as you type. 先看作業說明，登入後打完一段英文，打字時會即時顯示速度。</p>
-      <span class="go">Start 開始 →</span>
     </a>
   </div>
   <footer>Your drawings are saved only in this browser. 作品只存在這台電腦的瀏覽器裡，換電腦前請先下載作業檔。</footer>
