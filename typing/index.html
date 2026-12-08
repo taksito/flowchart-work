@@ -26,6 +26,7 @@ h2{font-size:18px;margin:0 0 10px}h2 small{font-size:14px;color:var(--muted);fon
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}.btn.primary:hover{color:var(--panel);filter:brightness(1.08)}
 .btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
 .status{font-size:14px;color:var(--muted);min-height:1.4em;margin:10px 0 0}.status.err{color:var(--warn);font-weight:500}.status.ok{color:var(--accent);font-weight:500}
+.openbar{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:rgba(214,120,40,.12);border:1px solid #d67828;font-weight:500}
 .rules{margin:0;padding-left:22px}.rules li{margin:6px 0}.rules small{color:var(--muted)}
 .passbox{display:inline-block;font-family:"JetBrains Mono",monospace;background:var(--soft);color:var(--accent);border-radius:8px;padding:0 8px}
 .quote{font-family:"JetBrains Mono",monospace;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0 0;font-size:15px}
@@ -80,11 +81,12 @@ footer{margin-top:32px;font-size:12px;color:var(--muted)}
   <!-- 作業說明：一定先看 -->
   <section class="panel" id="guide" aria-label="Instructions 作業說明">
     <h2>Instructions<small>作業說明</small></h2>
+    <p class="openbar" id="openBar" hidden></p>
     <ol class="rules">
       <li>Sign in with your school account, or type your class, seat number and name. <small>用新北市校務行政帳號（OpenID）登入，或輸入班級、座號、姓名；系統會和班上名單核對，對不起來就不能開始。</small></li>
       <li>Type the whole sentence below. <small>把下面整段英文打完，大小寫和標點符號都要一樣。打錯可以按 Backspace 修改，不能貼上。</small>
         <div class="quote" id="gText">Books are the quietest and most constant of friends; they are the most accessible and wisest of counselors, and the most patient of teachers.</div></li>
-      <li>To pass: <span class="passbox"><span id="gPass">16</span> WPM</span> or faster. <small>速度要達每分鐘 <span id="gPass2">16</span> 字（WPM）以上才算及格。每 5 個打對的字元算 1 個字，打錯的不算；大約要在 1 分 45 秒內打完。</small></li>
+      <li>To pass: <span class="passbox"><span id="gPass">20</span> WPM</span> or faster. <small>速度要達每分鐘 <span id="gPass2">20</span> 字（WPM）以上才算及格。每 5 個打對的字元算 1 個字，打錯的不算；大約要在 1 分 25 秒內打完。</small></li>
       <li>Practise as many times as you like; your best result counts. <small>可以練很多次，成績取最高的一次。打字時畫面會即時顯示你的速度。</small></li>
       <li>The fastest typists are shown by class and seat only. <small>登入後可以看到目前最快的前 10 名，只顯示班級和座號，不會顯示姓名。</small></li>
       <li>Each record keeps this computer's code. <small>每次的成績都會記下這台電腦的代號（<span class="dev" id="gDev">PC-····</span>），請用自己的身分打字，不要幫別人打。</small></li>
@@ -242,7 +244,7 @@ const $=s=>document.querySelector(s);
 const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CFG=window.FLOW_CONFIG||{}, URL_=String(CFG.submitUrl||'').trim();
 const DEV=flowDeviceId(), TK='typing-ticket-v1', PK='typing-pending-v1';
-let TEXT=$('#gText').textContent.trim(), PASS=16, sess=null, start=null, timer=null, done=false, keys=0, pending=null;
+let TEXT=$('#gText').textContent.trim(), PASS=20, sess=null, start=null, timer=null, done=false, keys=0, pending=null;
 document.querySelectorAll('#gDev').forEach(x=>x.textContent=DEV);
 const ERR={no_name:'Fill in class, seat number and name. 請填好班級、座號、姓名。',
   not_in_roster:'Class, seat number and name do not match the class list. 班級、座號、姓名和名單對不起來，請再檢查一次。',
@@ -250,6 +252,7 @@ const ERR={no_name:'Fill in class, seat number and name. 請填好班級、座�
   too_many:'Too many wrong tries. Wait 10 minutes. 錯太多次了，請 10 分鐘後再試。',
   bad_ticket:'Please sign in again. 請重新登入。',ticket_expired:'Signed in too long ago. Sign in again. 登入太久了，請重新登入。',
   not_done:'Finish the whole sentence. 請打完整段。',bad_time:'The time was not right. Try again. 時間不正確，請再打一次。',
+  not_open:'Not open yet. 寒假作業還沒開放。',
   too_fast:'That is too fast to be real. Try again. 速度不合理，請再打一次。',
   unknown_action:'Your teacher needs to update the Google script. 老師的雲端程式需要更新。',server_error:'The server had a problem. Try again. 雲端程式出錯了，請再試一次。'};
 const msg=(el,t,cls)=>{ el.textContent=t||''; el.className='status'+(cls?' '+cls:''); };
@@ -258,6 +261,13 @@ async function call(body){ const r=await fetch(URL_,{method:'POST',body:JSON.str
 if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(URL_)){
   $('#guide').insertAdjacentHTML('beforeend','<p class="status err">The homework is not open yet. 老師還沒開啟雲端功能。</p>'); $('#readOk').disabled=true; return;
 }
+
+/* ---- 開放日：寒假前一週（顯示用；雲端程式會再檢查） ---- */
+const OPEN=String(CFG.typingOpen||'').trim();
+const todayTPE=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const openText=d=>{ const m=String(d).match(/^(\d{4})-(\d\d)-(\d\d)$/); return m?`${Number(m[1])-1911} 年 ${Number(m[2])} 月 ${Number(m[3])} 日`:d; };
+if(OPEN&&todayTPE<OPEN){ const b=$('#openBar'); b.hidden=false; b.textContent=`Opens on ${OPEN}. 本作業 ${openText(OPEN)}起開放，在那之前不能開始打字（可以先看作業說明）。`; }
+ERR.not_open=`Not open yet. 寒假作業 ${OPEN?openText(OPEN)+'起':'還沒'}開放，現在還不能開始。`;
 
 /* ---- 作業說明 → 登入 ---- */
 const LOGIN=CFG.ntpcOpenId?NtpcLogin({url:URL_,box:$('#login'),optional:true,onUser:()=>{ $('#manual').hidden=true; },onOut:()=>{ $('#manual').hidden=false; }}):null;

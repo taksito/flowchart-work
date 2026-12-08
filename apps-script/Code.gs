@@ -41,6 +41,7 @@ const CONFIG = {
   DRAFT_FOLDER: '考試流程圖暫存 Exam Drafts',   // 學生考前暫存的流程圖
   EXAM_HOURS: 3,                       // 輸入考試密碼後，可以作答、繳交多久（小時）
   TYPING_TAB: '英打寒假作業 Typing',     // 115學年度七年級寒假作業：每次打字的紀錄（含電腦代號）
+  TYPING_OPEN: '2027-01-14',           // 寒假作業開放日（台北時間）：寒假 1/21 開始，前一週開放；之前學生不能打（老師 OpenID 試用不受限）
 };
 
 const UNITS = { dog: 'Dog Talk', score: 'Pass or Fail', bmi: 'BMI', sum: 'Summation', scratch: 'Scratch Pass or Fail', 'scratch-bmi': 'Scratch BMI', 'scratch-sum': 'Scratch Summation', 'scratch-pw': 'Scratch Password', exam: 'Scratch 考試 Exam', typing: '英打寒假作業 Typing' };   /* exam: its folder is CONFIG.EXAM_FOLDER */
@@ -1141,9 +1142,11 @@ function draftGet_(req) {
    Students sign in with 新北市 OpenID, or type class, seat and name, which must match the 名單 Roster tab.
    The page sends what was typed and how long it took; the score is worked out here, not in the browser. */
 const TYPING_TEXT = 'Books are the quietest and most constant of friends; they are the most accessible and wisest of counselors, and the most patient of teachers.';
-const TYPING_PASS = 16;     // words per minute to pass (a word = 5 characters typed correctly)
+const TYPING_PASS = 20;     // words per minute to pass (a word = 5 characters typed correctly)
 const TYPING_HOURS = 6;     // a sign-in for the typing page lasts this long
 const TYPING_HEAD = ['時間 Time', '班級 Class', '座號 No.', '姓名 Name', '速度 WPM', '正確率 Accuracy %', '秒數 Seconds', '錯字 Errors', '及格 Passed', '分數 Score', '電腦代號 Device', '登入方式 Sign-in', '按鍵數 Keys'];
+/* open from CONFIG.TYPING_OPEN (Taipei date); an empty setting = always open */
+function typingIsOpen_() { const d = String(CONFIG.TYPING_OPEN || '').trim(); return !d || today_() >= d; }
 function typingRows_() { const sh = sheet_().getSheetByName(CONFIG.TYPING_TAB); return sh ? sh.getDataRange().getValues() : []; }
 /* Pure: what was typed + milliseconds -> the result. Passed = 100; below the pass line scales up to 59. */
 function typingScore_(typed, ms, text, pass) {
@@ -1185,12 +1188,14 @@ function typingView_(who, via) {
 /* sign in: an OpenID sign-in, or class + seat + name checked against the roster (a teacher's OpenID gives a try-out that saves nothing) */
 function typingEnter_(req) {
   let who, via;
+  const closed = !typingIsOpen_();
   if (req.idToken) {
     const v = verify_(req.idToken);
     if (v.error) return { ok: false, error: v.error };
-    if (v.who.cls && v.who.seat) { who = v.who; via = 'OpenID'; }
+    if (v.who.cls && v.who.seat) { if (closed) return { ok: false, error: 'not_open', open: CONFIG.TYPING_OPEN }; who = v.who; via = 'OpenID'; }
     else { who = who_({ name: v.who.name || 'Teacher' }); via = 'test'; }
   } else {
+    if (closed) return { ok: false, error: 'not_open', open: CONFIG.TYPING_OPEN };
     const cls = clean_(req.cls), seat = String(Number(req.seat) || ''), name = String(req.name || '').replace(/\s+/g, '');
     if (!/^\d+$/.test(cls) || !seat || !name) return { ok: false, error: 'no_name' };
     const cache = CacheService.getScriptCache(), mk = 'tyfail:' + cls + '-' + seat, all = Number(cache.get('tyfail:all') || 0), mine = Number(cache.get(mk) || 0);
@@ -1216,6 +1221,7 @@ function typingTop_(req) {
 function typingSubmit_(req) {
   const t = typingTicket_(req.ticket);
   if (t.error) return { ok: false, error: t.error };
+  if (!t.test && !typingIsOpen_()) return { ok: false, error: 'not_open', open: CONFIG.TYPING_OPEN };
   const typed = String(req.typed || ''), ms = Number(req.ms);
   if (typed.length !== TYPING_TEXT.length) return { ok: false, error: 'not_done' };
   if (!isFinite(ms) || ms < 5000 || ms > 3600000) return { ok: false, error: 'bad_time' };

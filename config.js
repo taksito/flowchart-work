@@ -7,6 +7,7 @@
  * loginRequired：true = 一定要登入才能繳交；false（預設）= 登入是選用的，不登入就自己填班級座號姓名。
  * emailDomain：學校帳號的網域。
  * assignments：「我的成績」頁要列出、計算缺交的作業（順序就是顯示順序）；留空 [] = 全部列出。
+ * typingOpen：寒假英打作業的開放日（顯示用；真正的限制在 Code.gs 的 TYPING_OPEN，兩邊要一樣）。
  * classPrefix：批改台只顯示這個年級的班級（'7' = 七年級）；留空 = 全部班級。
  * 設定步驟請看 GOOGLE-DRIVE.md。
  */
@@ -18,5 +19,6 @@ window.FLOW_CONFIG = {
   loginRequired: false,
   emailDomain: 'apps.ntpc.edu.tw',
   classPrefix: '7',
+  typingOpen: '2027-01-14',
   assignments: ['dog', 'score', 'bmi', 'sum', 'scratch', 'scratch-bmi', 'scratch-sum', 'scratch-pw', 'exam', 'typing']
 };
