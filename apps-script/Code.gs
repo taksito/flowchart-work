@@ -1,7 +1,7 @@
 /**
  * Flowchart Work — Google Drive backend 雲端繳交與成績登記
  *
- * 1. 改下面的 CONFIG（至少改 TEACHER_KEY）。
+ * 1. 改下面的 CONFIG（第一次要填 TEACHER_KEY；雲端記住以後，貼新版不用再改）。
  * 2. 選函式 setup，按「執行」一次，允許存取 Google Drive 和試算表。
  * 3. 部署 → 新增部署 → 網頁應用程式：執行身分「我」，存取權「任何人」。
  * 4. 把部署網址貼到 GitHub 的 config.js，以及批改台的「Google Drive」設定。
@@ -19,7 +19,7 @@
  * - 開啟後要再執行一次 setup，允許「連線到外部服務」，再部署新版本。
  */
 const CONFIG = {
-  TEACHER_KEY: 'change-me-teacher',   // 教師密碼：批改台載入作業、寫回成績時要用。請一定要改掉。
+  TEACHER_KEY: 'change-me-teacher',   // 教師密碼：填一次、部署後雲端會記住（指令碼屬性 TEACHER_KEY）；之後貼新版可以不用再改。GitHub 上的版本不放真的密碼。
   CLASS_CODE: '',                     // 班級代碼：留空 = 不需要；填了學生繳交時要輸入同樣的代碼。
   FOLDER_NAME: 'Flowchart Work 作業',   // Drive 裡的資料夾名稱
   SHEET_NAME: 'Flowchart Work 成績',    // 試算表名稱
@@ -41,6 +41,8 @@ const CONFIG = {
   DRAFT_FOLDER: '考試流程圖暫存 Exam Drafts',   // 學生考前暫存的流程圖
   EXAM_HOURS: 3,                       // 輸入考試密碼後，可以作答、繳交多久（小時）
   TYPING_TAB: '英打寒假作業 Typing',     // 115學年度七年級寒假作業：每次打字的紀錄（含電腦代號）
+  TYPING_LOG_TAB: '英打代打紀錄 Typing log',   // 同一台電腦 20 分鐘內有不同學生交英打（只有老師看得到）
+  TYPING_LOG_MIN: 20,
   TYPING_OPEN: '2027-01-14',           // 寒假作業開放日（台北時間）：寒假 1/21 開始，前一週開放；之前學生不能打（老師 OpenID 試用不受限）
 };
 
@@ -53,8 +55,18 @@ function unitName_(u) { return UNITS[u] || (/^[a-z][a-z0-9-]{1,30}$/.test(String
 const SUB_HEAD = ['繳交時間 Time', '單元 Unit', '班級 Class', '座號 No.', '姓名 Name', '作品 Title', '自我批改分數 Self-check', '達成 Passed', '英文使用率 English %', '檔案 File', 'Email', '電腦代號 Device'];
 const SCORE_HEAD = ['單元 Unit', '班級 Class', '座號 No.', '姓名 Name', '作品 Title', '總分 Total', '等第 Level', 'Structure 結構', 'Input 輸入', 'Process 計算', 'Decision 判斷', 'Output 輸出', 'Test run 執行測試', '英文使用率 English %', '需要修正 Fixes', '評語 Comment', '批改時間 Graded', 'Shapes 圖形', 'Text 文字', 'Lines 線段'];
 
+/* ---------- 教師密碼 Teacher password: kept in the script properties, so a new Code.gs can be pasted without typing it again ---------- */
+function teacherKey_() {
+  const p = PropertiesService.getScriptProperties(), saved = p.getProperty('TEACHER_KEY') || '';
+  const typed = String(CONFIG.TEACHER_KEY || '').trim();
+  if (typed && typed !== 'change-me-teacher' && typed !== saved) { p.setProperty('TEACHER_KEY', typed); return typed; }
+  return saved;
+}
+function keyOk_(k) { const t = teacherKey_(); return !!t && String(k || '') === t; }
+
 /* ---------- one-time setup ---------- */
 function setup() {
+  teacherKey_();
   const folder = rootFolder_();
   const ss = sheet_();
   if (CONFIG.NTPC_OPENID) {
@@ -140,6 +152,7 @@ function doPost(e) {
     if (req.action === 'exam_save') return json_(examSave_(req));
     if (req.action === 'draft_save') return json_(draftSave_(req));
     if (req.action === 'typing_submit') return json_(typingSubmit_(req));
+    if (req.action === 'typing_log') return json_(typingLog_(req));
     return json_({ ok: false, error: 'unknown_action' });
   } catch (err) {
     return json_({ ok: false, error: 'server_error', message: String(err) });
@@ -190,7 +203,7 @@ function submit_(req) {
 }
 
 function list_(req) {
-  if (String(req.key || '') !== CONFIG.TEACHER_KEY) return { ok: false, error: 'bad_key' };
+  if (!keyOk_(req.key)) return { ok: false, error: 'bad_key' };
   const units = req.unit && unitName_(req.unit) && !NOFILE_UNITS[req.unit] ? [req.unit] : fileUnits_();
   const cls = req.cls === OTHER ? OTHER : clean_(req.cls);
   const known = knownClasses_();
@@ -215,7 +228,7 @@ function list_(req) {
 
 /* names of every submitted file (no contents), so the desk can show progress while it loads them */
 function index_(req) {
-  if (String(req.key || '') !== CONFIG.TEACHER_KEY) return { ok: false, error: 'bad_key' };
+  if (!keyOk_(req.key)) return { ok: false, error: 'bad_key' };
   const units = req.unit && unitName_(req.unit) && !NOFILE_UNITS[req.unit] ? [req.unit] : fileUnits_(), items = [];
   units.forEach(function (u) {
     const files = unitFolder_(u).getFiles();
@@ -225,7 +238,7 @@ function index_(req) {
 }
 /* contents of up to 40 files from index_ */
 function fetch_(req) {
-  if (String(req.key || '') !== CONFIG.TEACHER_KEY) return { ok: false, error: 'bad_key' };
+  if (!keyOk_(req.key)) return { ok: false, error: 'bad_key' };
   const items = Array.isArray(req.items) ? req.items.slice(0, 40) : [], works = [];
   items.forEach(function (x) {
     const f = findWork_(x.unit, x.file); if (!f) return;
@@ -236,7 +249,7 @@ function fetch_(req) {
 
 /* classes from the roster, plus any class found in the submitted file names */
 function classes_(req) {
-  if (String(req.key || '') !== CONFIG.TEACHER_KEY) return { ok: false, error: 'bad_key' };
+  if (!keyOk_(req.key)) return { ok: false, error: 'bad_key' };
   const set = {};
   (rosterRows_() || []).forEach(function (x) { set[x.cls] = 1; });
   if (req.unit && unitName_(req.unit)) {
@@ -262,7 +275,7 @@ function findWork_(unit, file) {
 }
 /* move one submitted file to the Drive trash (it can still be restored from the trash) */
 function delete_(req) {
-  if (String(req.key || '') !== CONFIG.TEACHER_KEY) return { ok: false, error: 'bad_key' };
+  if (!keyOk_(req.key)) return { ok: false, error: 'bad_key' };
   const f = findWork_(req.unit, req.file);
   if (!f) return { ok: false, error: 'not_found' };
   f.setTrashed(true);
@@ -271,7 +284,7 @@ function delete_(req) {
 }
 /* fix the class / seat / name of a submitted file: updates the file and its name */
 function rename_(req) {
-  if (String(req.key || '') !== CONFIG.TEACHER_KEY) return { ok: false, error: 'bad_key' };
+  if (!keyOk_(req.key)) return { ok: false, error: 'bad_key' };
   const f = findWork_(req.unit, req.file);
   if (!f) return { ok: false, error: 'not_found' };
   const who = who_({ cls: req.cls, seat: req.seat, name: req.name });
@@ -297,7 +310,7 @@ function rosterRows_() {
 }
 
 function save_(req) {
-  if (String(req.key || '') !== CONFIG.TEACHER_KEY) return { ok: false, error: 'bad_key' };
+  if (!keyOk_(req.key)) return { ok: false, error: 'bad_key' };
   const rows = Array.isArray(req.rows) ? req.rows : [];
   const sh = tab_('成績 Scores', SCORE_HEAD);
   if (sh.getLastColumn() < SCORE_HEAD.length) sh.getRange(1, 1, 1, SCORE_HEAD.length).setValues([SCORE_HEAD]).setFontWeight('bold');
@@ -368,7 +381,7 @@ function roster_(fresh) {
 function mine_(req) {
   let who, preview = false;
   if (req.key) {   /* teacher preview: see the page as one student sees it */
-    if (String(req.key) !== CONFIG.TEACHER_KEY || CONFIG.TEACHER_KEY === 'change-me-teacher') return { ok: false, error: 'bad_key' };
+    if (!keyOk_(req.key)) return { ok: false, error: 'bad_key' };
     const c = clean_(req.cls), n = clean_(req.seat);
     if (!c || !n) return { ok: false, error: 'no_class' };
     const r = (rosterRows_() || []).filter(function (x) { return x.cls === c && Number(x.seat) === Number(n); })[0];
@@ -494,13 +507,13 @@ function subRows_() {
 function manualRows_() { const sh = sheet_().getSheetByName(CONFIG.MANUAL_TAB); return sh ? sh.getDataRange().getValues() : []; }
 /* signed in with NTPC OpenID as one of TEACHERS, and the teacher password */
 function teacherAuth_(req) {
-  if (!CONFIG.TEACHER_KEY || CONFIG.TEACHER_KEY === 'change-me-teacher') return { error: 'key_not_set' };
+  if (!teacherKey_()) return { error: 'key_not_set' };
   const v = verify_(req.idToken);
   if (v.error) return { error: v.error };
   const list = String(CONFIG.TEACHERS || '').toLowerCase().split(/[,\s]+/).filter(Boolean);
   const acct = String(v.email || '').toLowerCase();
   if (!acct || list.indexOf(acct) < 0) return { error: 'not_teacher', email: acct };
-  if (String(req.key || '') !== CONFIG.TEACHER_KEY) return { error: 'bad_key' };
+  if (!keyOk_(req.key)) return { error: 'bad_key' };
   return { email: acct };
 }
 function classGet_(req) {
@@ -1231,7 +1244,9 @@ function typingSubmit_(req) {
   const keys = Math.max(0, Math.min(100000, Math.floor(Number(req.keys) || 0)));
   if (!t.test) {
     const who = t.who;
-    tab_(CONFIG.TYPING_TAB, TYPING_HEAD).appendRow([new Date(), who.cls, who.seat, who.name, r.wpm, r.acc, r.sec, r.errors, r.passed ? 'Yes' : 'No', r.score, device, t.via, keys]);
+    const now = new Date();
+    if (device) typingDeviceCheck_(device, who, r, now);
+    tab_(CONFIG.TYPING_TAB, TYPING_HEAD).appendRow([now, who.cls, who.seat, who.name, r.wpm, r.acc, r.sec, r.errors, r.passed ? 'Yes' : 'No', r.score, device, t.via, keys]);
     /* the Gradebook and My Scores read it like any unit: the highest score counts */
     tab_('繳交紀錄 Submissions', SUB_HEAD).appendRow([new Date(), UNITS.typing, who.cls, who.seat, who.name, r.wpm + ' WPM', r.score, r.passed ? 'Yes' : 'No', '', '', '', device]);
   }
@@ -1253,4 +1268,41 @@ function installKeepWarm() {
 }
 function removeKeepWarm() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'keepWarm') ScriptApp.deleteTrigger(t); });
+}
+
+/* ---------- 英打代打紀錄 Typing log: the same computer code used by different students within TYPING_LOG_MIN minutes (teacher only) ---------- */
+const TLOG_HEAD = ['偵測時間 Found', '電腦代號 Device', '相隔分鐘 Minutes', '同班 Same class', '前一位班級', '前一位座號', '前一位姓名', '前一位時間', '前一位速度 WPM', '後一位班級', '後一位座號', '後一位姓名', '後一位時間', '後一位速度 WPM'];
+/* Pure: earlier attempts (rows of the typing tab) -> pairs to log for this new attempt; one pair per other student, the closest attempt */
+function typingPairs_(rows, device, who, now, minutes) {
+  const me = String(who.cls).trim() + '-' + String(Number(who.seat) || who.seat), limit = (minutes || 20) * 60000, best = {};
+  (rows || []).slice(1).forEach(function (r) {
+    if (String(r[10] || '') !== device) return;
+    const k = String(r[1]).trim() + '-' + String(Number(r[2]) || r[2]);
+    if (k === me) return;
+    const t = r[0] instanceof Date ? r[0].getTime() : Date.parse(r[0]);
+    if (!isFinite(t) || now.getTime() - t > limit || t > now.getTime()) return;
+    if (!best[k] || t > best[k].t) best[k] = { t: t, cls: String(r[1]).trim(), seat: String(Number(r[2]) || r[2]), name: String(r[3] || ''), wpm: r[4] };
+  });
+  return Object.keys(best).map(function (k) { const x = best[k]; return Object.assign(x, { minutes: Math.round((now.getTime() - x.t) / 6000) / 10, same: x.cls === String(who.cls).trim() }); });
+}
+function typingDeviceCheck_(device, who, r, now) {
+  try {
+    const pairs = typingPairs_(typingRows_(), device, who, now, CONFIG.TYPING_LOG_MIN);
+    if (!pairs.length) return;
+    const sh = tab_(CONFIG.TYPING_LOG_TAB, TLOG_HEAD);
+    pairs.forEach(function (x) {
+      sh.appendRow([now, device, x.minutes, x.same ? '同班' : '不同班', x.cls, x.seat, x.name, new Date(x.t), x.wpm, who.cls, who.seat, who.name, now, r.wpm]);
+    });
+  } catch (err) {}   /* never stop a student's record because of the log */
+}
+/* teacher: the log, newest first */
+function typingLog_(req) {
+  const a = teacherAuth_(req);
+  if (a.error) return { ok: false, error: a.error, email: a.email || '' };
+  const sh = sheet_().getSheetByName(CONFIG.TYPING_LOG_TAB);
+  const iso = function (d) { return d instanceof Date ? d.toISOString() : String(d || ''); };
+  const rows = sh ? sh.getDataRange().getValues().slice(1) : [];
+  const list = rows.map(function (r) { return { found: iso(r[0]), device: String(r[1]), minutes: r[2], same: String(r[3]),
+    a: { cls: String(r[4]), seat: String(r[5]), name: String(r[6]), time: iso(r[7]), wpm: r[8] }, b: { cls: String(r[9]), seat: String(r[10]), name: String(r[11]), time: iso(r[12]), wpm: r[13] } }; }).reverse();
+  return { ok: true, minutes: CONFIG.TYPING_LOG_MIN, list: list, sheetUrl: sheet_().getUrl() + (sh ? '#gid=' + sh.getSheetId() : '') };
 }

@@ -147,6 +147,7 @@ td.bn{font-family:"JetBrains Mono",monospace;color:var(--accent);font-weight:700
       <button type="button" role="tab" id="tabG" aria-selected="true" data-tab="g">成績 Grades</button>
       <button type="button" role="tab" id="tabA" aria-selected="false" data-tab="a">點名 Attendance</button>
       <button type="button" role="tab" id="tabS" aria-selected="false" data-tab="s">座位 Seating</button>
+      <button type="button" role="tab" id="tabT" aria-selected="false" data-tab="t">英打代打 Typing log</button>
     </div>
     <div id="gView">
     <div class="legend" style="margin-top:10px">
@@ -172,6 +173,13 @@ td.bn{font-family:"JetBrains Mono",monospace;color:var(--accent);font-weight:700
       </div>
       <div class="mapwrap"><div class="map" id="sMap"></div></div>
       <div class="hold" id="sHold" data-hold><b>暫存區 Not seated</b> <span class="hint">（還沒有座位的學生；拖到這裡就取消座位）</span><div id="sHoldIn"></div></div>
+    </div>
+    <div id="tView" hidden>
+      <div class="bar" style="margin-top:12px">
+        <p class="hint" style="margin:0" id="tHint">寒假英打作業：同一台電腦（同一個電腦代號）在短時間內交了不同學生的成績，就會列在這裡（所有班級）。學生看不到這一頁。同一台電腦連續兩節課給不同班用時，也可能出現在這裡，請對照時間判斷。</p>
+        <div class="row"><a class="btn" id="tSheet" target="_blank" rel="noopener" hidden>Open sheet 開啟試算表 ↗</a><button class="btn" type="button" id="bTlog">Refresh 重新整理</button></div>
+      </div>
+      <div class="wrap" style="margin-top:10px"><table><thead><tr><th>偵測時間</th><th>電腦代號</th><th>相隔</th><th>前一位</th><th>速度</th><th>後一位</th><th>速度</th><th></th></tr></thead><tbody id="tList"></tbody></table></div>
     </div>
     <p class="status" id="st"></p>
   </div>
@@ -441,8 +449,23 @@ function show(t){
   if(t!=='s'&&plan&&plan.dirty&&!confirm('座位還沒儲存，確定離開？ Leave without saving the seats?')) return;
   if(t!=='s') plan=null;
   tab=t; document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===t)));
-  $('#gView').hidden=t!=='g'; $('#aView').hidden=t!=='a'; $('#sView').hidden=t!=='s'; $('#gBtns').hidden=t!=='g';
-  if(t!=='g') loadRoom(); }
+  $('#gView').hidden=t!=='g'; $('#aView').hidden=t!=='a'; $('#sView').hidden=t!=='s'; $('#tView').hidden=t!=='t'; $('#gBtns').hidden=t!=='g';
+  if(t==='t') loadTlog(); else if(t!=='g') loadRoom(); }
+/* ---------- 英打代打紀錄 Typing log ---------- */
+let tlogBusy=false;
+const tWhen=t=>{ const d=new Date(t); return isNaN(d)?'':d.toLocaleString('zh-TW',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}); };
+async function loadTlog(){
+  if(tlogBusy) return; tlogBusy=true; st(''); $('#tList').innerHTML='<tr><td colspan="8" class="empty">Loading… 讀取中…</td></tr>';
+  try{ const res=await call({action:'typing_log'});
+    if(!res||!res.ok){ const k=res&&res.error; if(k==='login_expired'||k==='bad_token'){ LOGIN.expired(); return; }
+      $('#tList').innerHTML=`<tr><td colspan="8" class="empty">${e(k==='unknown_action'?'請先更新雲端程式（Code.gs）並部署新版本。':(ERR[k]||'讀取失敗。'))}</td></tr>`; return; }
+    if(res.sheetUrl){ $('#tSheet').href=res.sheetUrl; $('#tSheet').hidden=false; }
+    const who=x=>`${e(x.cls)}-${e(x.seat)} ${e(x.name)}<br><small>${e(tWhen(x.time))}</small>`;
+    $('#tList').innerHTML=res.list.length?res.list.map(r=>`<tr><td>${e(tWhen(r.found))}</td><td><code>${e(r.device)}</code></td><td>${e(r.minutes)} 分</td><td>${who(r.a)}</td><td>${e(r.a.wpm)}</td><td>${who(r.b)}</td><td>${e(r.b.wpm)}</td><td>${e(r.same)}</td></tr>`).join('')
+      :`<tr><td colspan="8" class="empty">目前沒有紀錄（${e(res.minutes)} 分鐘內同一台電腦沒有出現不同學生）。</td></tr>`;
+  }catch(err){ $('#tList').innerHTML='<tr><td colspan="8" class="empty">連不上雲端，請再試一次。</td></tr>'; }
+  finally{ tlogBusy=false; } }
+$('#bTlog').onclick=loadTlog;
 async function loadRoom(force){
   if(!data||roomBusy) return; if(room&&room.cls===data.cls&&!force){ drawRoom(); return; }
   roomBusy=true; st(''); PROG.on(`正在讀取 ${data.cls} 班的座位表與點名紀錄… Loading seats and roll call`,['連線到 Google','讀取座位表','讀取點名紀錄'],4);

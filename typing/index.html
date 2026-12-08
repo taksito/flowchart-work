@@ -27,6 +27,7 @@ h2{font-size:18px;margin:0 0 10px}h2 small{font-size:14px;color:var(--muted);fon
 .btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
 .status{font-size:14px;color:var(--muted);min-height:1.4em;margin:10px 0 0}.status.err{color:var(--warn);font-weight:500}.status.ok{color:var(--accent);font-weight:500}
 .openbar{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:rgba(214,120,40,.12);border:1px solid #d67828;font-weight:500}
+.warn{margin:16px 0 0;padding:10px 14px;border-radius:10px;background:var(--warn-soft);border:1px solid var(--warn);color:var(--warn);font-weight:700}
 .rules{margin:0;padding-left:22px}.rules li{margin:6px 0}.rules small{color:var(--muted)}
 .passbox{display:inline-block;font-family:"JetBrains Mono",monospace;background:var(--soft);color:var(--accent);border-radius:8px;padding:0 8px}
 .quote{font-family:"JetBrains Mono",monospace;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0 0;font-size:15px}
@@ -89,7 +90,6 @@ footer{margin-top:32px;font-size:12px;color:var(--muted)}
       <li>To pass: <span class="passbox"><span id="gPass">20</span> WPM</span> or faster. <small>速度要達每分鐘 <span id="gPass2">20</span> 字（WPM）以上才算及格。每 5 個打對的字元算 1 個字，打錯的不算；大約要在 1 分 25 秒內打完。</small></li>
       <li>Practise as many times as you like; your best result counts. <small>可以練很多次，成績取最高的一次。打字時畫面會即時顯示你的速度。</small></li>
       <li>The fastest typists are shown by class and seat only. <small>登入後可以看到目前最快的前 10 名，只顯示班級和座號，不會顯示姓名。</small></li>
-      <li>Each record keeps this computer's code. <small>每次的成績都會記下這台電腦的代號（<span class="dev" id="gDev">PC-····</span>），請用自己的身分打字，不要幫別人打。</small></li>
       <li>Switch to English input first. <small>開始前請把輸入法切換成英文。</small></li>
     </ol>
     <label class="read"><input type="checkbox" id="readOk"> I have read the instructions. 我看完作業說明了</label>
@@ -107,6 +107,7 @@ footer{margin-top:32px;font-size:12px;color:var(--muted)}
         <label>Name 姓名<input id="fName" placeholder="王小明" maxlength="12" autocomplete="off"></label>
       </div>
     </div>
+    <p class="warn">⚠️ 請勿幫別人打字！被抓到會記警告一支，幫忙打的人和被幫忙的人都會各記警告一支。系統有偵測機制，不會另外提醒，請勿嘗試。</p>
     <div style="margin-top:16px"><button type="button" class="btn primary" id="bStart">Start 開始打字 →</button></div>
     <p class="status" id="enterSt"></p>
   </section>
@@ -114,7 +115,7 @@ footer{margin-top:32px;font-size:12px;color:var(--muted)}
   <!-- 登入之後 -->
   <div id="work" hidden>
     <section class="panel">
-      <div class="who"><span><b id="whoName"></b> <small id="whoVia"></small></span><span class="dev" id="whoDev"></span></div>
+      <div class="who"><span><b id="whoName"></b> <small id="whoVia"></small></span></div>
       <div class="testbar" id="testBar" hidden>Try-out mode 試用模式（老師帳號）：成績不會記錄。</div>
     </section>
     <div class="grid2">
@@ -150,7 +151,7 @@ footer{margin-top:32px;font-size:12px;color:var(--muted)}
       <button type="button" class="btn" id="bRetry" hidden>Send again 重新上傳</button>
     </section>
   </div>
-  <footer>Your best result counts. Records include this computer's code. 成績取最高的一次；每筆紀錄都含電腦代號。</footer>
+  <footer>Your best result counts. 成績取最高的一次。</footer>
 </main>
 <script>
 /* ===== copied from src/glogin.js ===== */
@@ -245,7 +246,6 @@ const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>
 const CFG=window.FLOW_CONFIG||{}, URL_=String(CFG.submitUrl||'').trim();
 const DEV=flowDeviceId(), TK='typing-ticket-v1', PK='typing-pending-v1';
 let TEXT=$('#gText').textContent.trim(), PASS=20, sess=null, start=null, timer=null, done=false, keys=0, pending=null;
-document.querySelectorAll('#gDev').forEach(x=>x.textContent=DEV);
 const ERR={no_name:'Fill in class, seat number and name. 請填好班級、座號、姓名。',
   not_in_roster:'Class, seat number and name do not match the class list. 班級、座號、姓名和名單對不起來，請再檢查一次。',
   no_roster:'Your teacher has not added the class list yet. 老師還沒放學生名單，請告訴老師。',
@@ -304,7 +304,7 @@ function open(res){
   const w=sess.who||{};
   $('#whoName').textContent=sess.test?(w.name||'Teacher')+'（老師試用）':`${w.cls} 班 ${w.seat} 號 ${w.name}`;
   $('#whoVia').textContent=sess.via==='OpenID'?'新北市 OpenID':sess.test?'':'名單核對 Class list';
-  $('#whoDev').textContent='電腦代號 '+DEV; $('#testBar').hidden=!sess.test;
+  $('#testBar').hidden=!sess.test;
   if(res.text) TEXT=res.text; if(res.pass) PASS=Number(res.pass);
   board(res); reset();
   try{ pending=JSON.parse(localStorage.getItem(PK)||'null'); }catch(err){ pending=null; }
