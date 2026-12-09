@@ -2088,7 +2088,7 @@ try{
 }catch(e){}
 
 $('#loading').remove();
-const ws=Blockly.inject('blocks',{toolbox,theme,renderer:'zelos',trashcan:true,sounds:false,
+const ws=Blockly.inject('blocks',{toolbox,theme,renderer:'zelos',trashcan:true,sounds:false,media:'https://unpkg.com/blockly@10.4.3/media/',
   zoom:{controls:true,wheel:true,startScale:0.75,minScale:0.4,maxScale:1.6},move:{scrollbars:true,drag:true,wheel:false},
   grid:{spacing:24,length:2,colour:'rgba(120,140,135,.25)',snap:false}});
 ws.registerToolboxCategoryCallback('SC_VARS',w=>{
