@@ -150,6 +150,8 @@ function doPost(e) {
     if (req.action === 'room_import') return json_(roomImport_(req));
     if (req.action === 'exam_submit') return json_(examSubmit_(req));
     if (req.action === 'exam_save') return json_(examSave_(req));
+    if (req.action === 'exam_start') return json_(examStart_(req));
+    if (req.action === 'exam_unlock') return json_(examUnlock_(req));
     if (req.action === 'draft_save') return json_(draftSave_(req));
     if (req.action === 'typing_submit') return json_(typingSubmit_(req));
     if (req.action === 'typing_log') return json_(typingLog_(req));
@@ -1011,6 +1013,45 @@ function examCode_(req) {
   return { ok: true, day: day, code: examCodeFor_(day) };
 }
 /* student: the code of the day -> a signed ticket for a few hours */
+/* exam status per student (tab 考試狀態 Exam Status): when the 25 minutes started, when the exam ended.
+   An ended exam stays locked, also on another computer, until the teacher unlocks it (exam_unlock). */
+const EXAM_STATUS_TAB = '考試狀態 Exam Status';
+const EXAM_STATUS_HEAD = ['班級 Class', '座號 No.', '姓名 Name', '開始 Start', '結束 Ended', '第幾次 Round', '解鎖 Unlocked'];
+const EXAM_MINUTES = 25;
+function examStatusTab_() { return tab_(EXAM_STATUS_TAB, EXAM_STATUS_HEAD); }
+function examStatus_(cls, seat) {
+  const sh = examStatusTab_(), data = sh.getDataRange().getValues();
+  for (let r = 1; r < data.length; r++) if (String(data[r][0]).trim() === String(cls).trim() && String(Number(data[r][1])) === String(Number(seat)))
+    return { row: r + 1, start: data[r][3] ? new Date(data[r][3]).getTime() : 0, ended: data[r][4] ? new Date(data[r][4]).getTime() : 0, round: Number(data[r][5]) || 1 };
+  return { row: 0, start: 0, ended: 0, round: 1 };
+}
+function examStatusSet_(who, st) {
+  const sh = examStatusTab_(), row = [who.cls, who.seat, who.name, st.start ? new Date(st.start) : '', st.ended ? new Date(st.ended) : '', st.round || 1, st.unlocked ? new Date(st.unlocked) : ''];
+  if (st.row) sh.getRange(st.row, 1, 1, row.length).setValues([row]); else { sh.appendRow(row); st.row = sh.getLastRow(); }
+}
+function examBestOf_(cls, seat) {
+  const data = examTab_().getDataRange().getValues(), at = examRowAt_(data, cls, seat);
+  return at && data[at - 1][4] !== '' ? Number(data[at - 1][4]) : null;
+}
+/* the student puts in the first block: the 25 minutes start (only once) */
+function examStart_(req) {
+  const t = examTicket_(req.ticket);
+  if (t.error) return { ok: false, error: t.error };
+  const st = examStatus_(t.who.cls, t.who.seat);
+  if (st.ended) return { ok: false, error: 'exam_done', best: examBestOf_(t.who.cls, t.who.seat) };
+  if (!st.start) { st.start = Date.now(); examStatusSet_(t.who, st); }
+  return { ok: true, start: st.start, now: Date.now(), minutes: EXAM_MINUTES };
+}
+/* teacher: let a student take the exam again (a new 25 minutes; the highest score still counts) */
+function examUnlock_(req) {
+  const a = teacherAuth_(req);
+  if (a.error) return { ok: false, error: a.error, email: a.email || '' };
+  const who = who_(req); if (!who.cls || !who.seat) return { ok: false, error: 'no_name' };
+  const st = examStatus_(who.cls, who.seat); if (!st.row) return { ok: true };
+  if (!who.name) { const d = examStatusTab_().getRange(st.row, 3).getValue(); who.name = String(d || ''); }
+  st.start = 0; st.ended = 0; st.round = st.round + 1; st.unlocked = Date.now(); examStatusSet_(who, st);
+  return { ok: true, round: st.round };
+}
 function examEnter_(req) {
   /* try-out: only today's code, no name; nothing is saved (for the teacher to test the exam) */
   if (req.test) {
@@ -1033,7 +1074,9 @@ function examEnter_(req) {
   }
   const exp = Math.floor(Date.now() / 1000) + Number(CONFIG.EXAM_HOURS || 3) * 3600;
   const body = b64_(JSON.stringify({ c: who.cls, s: who.seat, n: who.name, d: day, e: exp }));
-  return { ok: true, who: who, day: day, exp: exp, ticket: 'exam.' + body + '.' + sign_('exam|' + body) };
+  const st = examStatus_(who.cls, who.seat);
+  return { ok: true, who: who, day: day, exp: exp, ticket: 'exam.' + body + '.' + sign_('exam|' + body),
+    start: st.start || 0, ended: st.ended || 0, round: st.round, now: Date.now(), minutes: EXAM_MINUTES, best: st.ended ? examBestOf_(who.cls, who.seat) : null };
 }
 function examTicket_(t) {
   const p = String(t || '').split('.');
@@ -1054,7 +1097,13 @@ function examSubmit_(req) {
   const work = req.work;
   if (!work || !work.workspace || typeof work.workspace !== 'object') return { ok: false, error: 'bad_work' };
   if (JSON.stringify(work).length > 500000) return { ok: false, error: 'too_large' };
-  const who = t.who, ck = req.check || {};
+  const who = t.who, ck = req.check || {}, st = examStatus_(who.cls, who.seat);
+  if (st.ended) return { ok: false, error: 'exam_done', best: examBestOf_(who.cls, who.seat) };
+  /* time up: the automatic hand-in at the end, or anything later than 25 minutes (+2 minutes for a slow network) ends the exam */
+  const late = st.start && Date.now() > st.start + (EXAM_MINUTES + 2) * 60000;
+  if (req.auto === 'end' || late) { st.ended = Date.now(); if (!st.start) st.start = st.ended; }
+  if (!st.start) st.start = Date.now();
+  examStatusSet_(who, st);
   work.task = 'exam'; work.student = who.student; work.cls = who.cls; work.seat = who.seat; work.name = who.name;
   work.examDay = t.day; work.submittedAt = new Date().toISOString();
   /* the highest score counts: a hand-in replaces the saved program and score only when it scores at least as high */
@@ -1076,7 +1125,7 @@ function examSubmit_(req) {
   if (better) examScore_([{ cls: who.cls, seat: who.seat, name: who.name, total: ck.total, level: ck.level, groups: ck.groups }]);
   tab_('繳交紀錄 Submissions', SUB_HEAD).appendRow([new Date(), UNITS.exam, who.cls, who.seat, who.name, 'Scratch Exam' + (req.auto ? ' (auto ' + req.auto + ')' : ''), total, total >= 100 ? 'Yes' : 'No', '', url, '', '']);
   namesChanged_('exam');
-  return { ok: true, time: work.submittedAt, times: times, total: total, best: best };
+  return { ok: true, time: work.submittedAt, times: times, total: total, best: best, ended: st.ended || 0 };
 }
 /* write exam scores to 成績 Scores (one row per student) */
 function examScore_(list) {
@@ -1101,7 +1150,9 @@ function examList_(req) {
     try { const w = JSON.parse(f.getBlob().getDataAsString('UTF-8')); works.push({ file: f.getName(), url: f.getUrl(), work: w }); } catch (err) {}
   }
   const sh = sheet_().getSheetByName(CONFIG.EXAM_TAB);
-  return { ok: true, day: today_(), works: works, roster: (rosterRows_() || []).filter(function (x) { return !cls || x.cls === cls; }), sheetUrl: sheet_().getUrl() + (sh ? '#gid=' + sh.getSheetId() : '') };
+  const status = {}, sd = examStatusTab_().getDataRange().getValues();
+  for (let r = 1; r < sd.length; r++) status[String(sd[r][0]).trim() + '-' + Number(sd[r][1])] = { start: sd[r][3] ? new Date(sd[r][3]).getTime() : 0, ended: sd[r][4] ? new Date(sd[r][4]).getTime() : 0, round: Number(sd[r][5]) || 1 };
+  return { ok: true, day: today_(), status: status, works: works, roster: (rosterRows_() || []).filter(function (x) { return !cls || x.cls === cls; }), sheetUrl: sheet_().getUrl() + (sh ? '#gid=' + sh.getSheetId() : '') };
 }
 /* teacher: scores worked out again from the saved programs, written to the exam tab */
 function examSave_(req) {
