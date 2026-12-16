@@ -507,14 +507,18 @@ function subRows_() {
   return rows;
 }
 function manualRows_() { const sh = sheet_().getSheetByName(CONFIG.MANUAL_TAB); return sh ? sh.getDataRange().getValues() : []; }
+/* an account listed in TEACHERS */
+function isTeacher_(email) {
+  const list = String(CONFIG.TEACHERS || '').toLowerCase().split(/[,\s]+/).filter(Boolean), acct = String(email || '').toLowerCase();
+  return !!acct && list.indexOf(acct) >= 0;
+}
 /* signed in with NTPC OpenID as one of TEACHERS, and the teacher password */
 function teacherAuth_(req) {
   if (!teacherKey_()) return { error: 'key_not_set' };
   const v = verify_(req.idToken);
   if (v.error) return { error: v.error };
-  const list = String(CONFIG.TEACHERS || '').toLowerCase().split(/[,\s]+/).filter(Boolean);
   const acct = String(v.email || '').toLowerCase();
-  if (!acct || list.indexOf(acct) < 0) return { error: 'not_teacher', email: acct };
+  if (!isTeacher_(acct)) return { error: 'not_teacher', email: acct };
   if (!keyOk_(req.key)) return { error: 'bad_key' };
   return { email: acct };
 }
@@ -1053,8 +1057,11 @@ function examUnlock_(req) {
   return { ok: true, round: st.round };
 }
 function examEnter_(req) {
-  /* try-out: only today's code, no name; nothing is saved (for the teacher to test the exam) */
+  /* try-out: the teacher, signed in with NTPC OpenID, and today's code; nothing is saved */
   if (req.test) {
+    const tv = verify_(req.idToken);
+    if (tv.error) return { ok: false, error: tv.error === 'login_required' ? 'teacher_login' : tv.error };
+    if (!isTeacher_(tv.email)) return { ok: false, error: 'not_teacher', email: String(tv.email || '') };
     const cache = CacheService.getScriptCache(), all = Number(cache.get('exfail:all') || 0), mine = Number(cache.get('exfail:test') || 0);
     if (mine >= 8 || all >= 300) return { ok: false, error: 'too_many' };
     if (String(req.code || '').replace(/\s/g, '') !== examCodeFor_(today_())) { cache.put('exfail:test', String(mine + 1), 600); cache.put('exfail:all', String(all + 1), 600); return { ok: false, error: 'bad_code', left: Math.max(0, 7 - mine) }; }
@@ -1065,6 +1072,16 @@ function examEnter_(req) {
   else if (CONFIG.LOGIN_REQUIRED) return { ok: false, error: 'login_required' };
   else who = who_(req);
   if (!who.name || !who.cls || !who.seat) return { ok: false, error: 'no_name' };
+  /* typed class, number and name must match the class list (名單 Roster) */
+  if (!req.idToken) {
+    const ro = rosterRows_() || [], nm = function (x) { return String(x || '').replace(/\s/g, ''); };
+    if (ro.length) {
+      const x = ro.filter(function (r) { return r.cls === who.cls && Number(r.seat) === Number(who.seat); })[0];
+      if (!x) return { ok: false, error: 'not_in_list' };
+      if (nm(x.name) !== nm(who.name)) return { ok: false, error: 'name_mismatch' };
+      who = who_(x);
+    }
+  }
   const cache = CacheService.getScriptCache(), mk = 'exfail:' + who.cls + '-' + Number(who.seat), all = Number(cache.get('exfail:all') || 0), mine = Number(cache.get(mk) || 0);
   if (mine >= 8 || all >= 300) return { ok: false, error: 'too_many' };
   const day = today_();

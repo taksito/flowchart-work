@@ -266,8 +266,8 @@ button{font:inherit;color:inherit}
     <div id="exLogin"></div>
     <div class="who" data-who="ex"></div>
     <label class="field"><span>Exam code 今日考試密碼</span><input id="exCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="0000"></label>
-    <div class="row"><span class="status" id="exStatus"></span><button class="btn" id="bExTeacher" type="button">Teacher 老師</button><button class="btn" id="bExTry" type="button" title="只要輸入今日考試密碼，不用填名字；不會存檔">Try it 試用（不存檔）</button><button class="btn primary" id="bExEnter" type="button">Start 開始考試</button></div>
-    <p class="exwho" style="margin:0">Try it 試用：only the code, no name; the score is shown but nothing is saved. 只輸入密碼就能試做，會顯示分數但不會存檔，給老師測試用。</p>
+    <div class="row"><span class="status" id="exStatus"></span><button class="btn" id="bExTeacher" type="button">Teacher 老師</button><button class="btn" id="bExTry" type="button" title="老師登入後才會出現：輸入今日考試密碼即可試做，不會存檔" hidden>Try it 試用（不存檔）</button><button class="btn primary" id="bExEnter" type="button">Start 開始考試</button></div>
+    <p class="exwho" style="margin:0">Try it 試用：the teacher signs in above, then enters only the code; the score is shown but nothing is saved. 老師在上方用校務行政帳號登入後，才會出現「試用」按鈕；只要輸入考試密碼，會顯示分數但不會存檔。</p>
   </div>
 </div>
 
@@ -2518,7 +2518,8 @@ if(EXAM){
   const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   ['#buddy','#bCheck','#bOpen','#bDownload'].forEach(q=>{ const el=$(q); if(el) el.hidden=true; });
   $('#examQ').hidden=false; $('#bSubmit').textContent='Submit 交卷';
-  const ERR={bad_code:'The code is wrong. 考試密碼不對。',too_many:'Too many wrong codes. Wait 10 minutes or ask your teacher. 輸入錯太多次，請等 10 分鐘或找老師。',no_name:'Type your class, number and name. 請填班級、座號、姓名。',
+  const ERR={not_in_list:'This class and number are not on the class list. 名單裡沒有這個班級座號，請檢查。',name_mismatch:'The name does not match this class and number. 姓名和班級座號對不起來，請檢查。',
+    teacher_login:'Try-out is for the teacher: sign in first. 試用要老師先登入校務行政帳號。',not_teacher:'Only the teacher can try it out. 只有老師帳號可以試用。',bad_code:'The code is wrong. 考試密碼不對。',too_many:'Too many wrong codes. Wait 10 minutes or ask your teacher. 輸入錯太多次，請等 10 分鐘或找老師。',no_name:'Type your class, number and name. 請填班級、座號、姓名。',
     unknown_action:'Your teacher needs to update the Google script. 老師的雲端程式還沒更新。',bad_ticket:'Please enter the exam code again. 請重新輸入考試密碼。',ticket_expired:'Exam time is over, or it is a new day. Enter the code again. 考試時間已過或已經換日，請重新輸入密碼。',
     bad_key:'Wrong teacher password. 教師密碼不對。',not_teacher:'Sign in with the teacher account. 請用老師的帳號登入。',key_not_set:'Set TEACHER_KEY in the script first. 請先在雲端程式設定教師密碼。',login_required:'Sign in first. 請先登入。'};
   const msg=(k,L)=>ERR[k]||(L&&L.message(k))||('Something went wrong. 發生錯誤。'+(k?'（'+k+'）':''));
@@ -2526,7 +2527,9 @@ if(EXAM){
   try{ const t=JSON.parse(sessionStorage.getItem(TK)||'null'); if(t&&t.exp*1000>Date.now()&&t.day===today()) ticket=t; }catch(e){}
   const mk=box=>canSubmit&&CFG.ntpcOpenId?NtpcLogin({url:SUBMIT_URL,box,optional:box.id==='exLogin',onUser:u=>{ if(box.id==='exLogin'){ meta.cls=u.cls; meta.seat=u.seat; meta.name=u.name; saveMeta(); fillWho('ex'); gateWho(); } },onOut:()=>gateWho()}):null;
   const GL=mk($('#exLogin')), TL=mk($('#tLogin'));
-  function gateWho(){ const w=document.querySelector('[data-who="ex"]'); if(w) w.hidden=!!(GL&&GL.token()); }
+  function gateWho(){ const w=document.querySelector('[data-who="ex"]'); if(w) w.hidden=!!(GL&&GL.token());
+    /* the try-out button shows only when a teacher (not a student) is signed in */
+    const tr=$('#bExTry'), u=GL&&GL.token()&&GL.user(); if(tr) tr.hidden=!(u&&u.role&&u.role!=='學生'); }
   function started(t){
     ticket=t; try{ sessionStorage.setItem(TK,JSON.stringify(t)); }catch(e){}
     const st=t.test?'試用 Test':(t.who.cls?t.who.cls+'-':'')+t.who.seat+' '+t.who.name;
@@ -2563,7 +2566,7 @@ if(EXAM){
     const s=$('#exStatus'), b=$('#bExTry'), code=$('#exCode').value.trim(); s.classList.remove('err');
     if(!/^\d{4}$/.test(code)){ s.textContent='Enter the 4-digit code. 請輸入 4 位數考試密碼。'; s.classList.add('err'); $('#exCode').focus(); return; }
     b.disabled=true; s.textContent='Checking… 確認中…';
-    try{ const r=await callDrive({action:'exam_enter',test:true,code});
+    try{ const r=await callDrive({action:'exam_enter',test:true,code,idToken:GL?GL.token()||'':''});
       if(r&&r.ok){ s.textContent=''; started({test:true,ticket:'',who:{cls:'',seat:'',name:'Test'},day:r.day,exp:r.exp}); toast('Try-out: nothing is saved 試用模式：不會存檔'); }
       else { s.textContent=msg(r&&r.error)+(r&&r.error==='bad_code'&&r.left!=null?` 還可以試 ${r.left} 次。`:''); s.classList.add('err'); }
     }catch(e){ s.textContent='Cannot reach Google Drive. 連不上雲端，請再試一次。'; s.classList.add('err'); }
