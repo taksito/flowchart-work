@@ -1047,7 +1047,7 @@ function examRowAt_(data, cls, seat) {
   for (let r = 1; r < data.length; r++) if (String(data[r][1]).trim() === cls && String(Number(data[r][2])) === String(Number(seat))) return r + 1;
   return 0;
 }
-/* student hands in the exam: the newest one replaces the old one */
+/* student hands in the exam: it may hand in many times (and is handed in automatically at 1 minute left and at time up); the highest score is kept */
 function examSubmit_(req) {
   const t = examTicket_(req.ticket);
   if (t.error) return { ok: false, error: t.error };
@@ -1057,17 +1057,26 @@ function examSubmit_(req) {
   const who = t.who, ck = req.check || {};
   work.task = 'exam'; work.student = who.student; work.cls = who.cls; work.seat = who.seat; work.name = who.name;
   work.examDay = t.day; work.submittedAt = new Date().toISOString();
-  const folder = subFolder_(CONFIG.EXAM_FOLDER), name = who.student + '.json', it = folder.getFilesByName(name);
-  const f = it.hasNext() ? it.next() : null, file = f ? (f.setContent(JSON.stringify(work)), f) : folder.createFile(name, JSON.stringify(work), MimeType.PLAIN_TEXT);
+  /* the highest score counts: a hand-in replaces the saved program and score only when it scores at least as high */
   const sh = examTab_(), data = sh.getDataRange().getValues(), at = examRowAt_(data, who.cls, who.seat);
-  const times = at ? (Number(data[at - 1][7]) || 0) + 1 : 1;
-  const row = [t.day, who.cls, who.seat, who.name, num_(ck.total), String(ck.level || ''), String(ck.tests || ''), times, new Date(), '', file.getUrl()];
+  const times = at ? (Number(data[at - 1][7]) || 0) + 1 : 1, total = num_(ck.total);
+  const old = at ? data[at - 1] : null, oldBest = old && old[4] !== '' ? Number(old[4]) : null;
+  const better = oldBest === null || !(total < oldBest), best = better ? total : oldBest;
+  const folder = subFolder_(CONFIG.EXAM_FOLDER), name = who.student + '.json';
+  let url = old ? String(old[10] || '') : '';
+  if (better) {
+    const it = folder.getFilesByName(name), f = it.hasNext() ? it.next() : null;
+    const file = f ? (f.setContent(JSON.stringify(work)), f) : folder.createFile(name, JSON.stringify(work), MimeType.PLAIN_TEXT);
+    url = file.getUrl();
+  }
+  const row = better ? [t.day, who.cls, who.seat, who.name, total, String(ck.level || ''), String(ck.tests || ''), times, new Date(), '', url]
+                     : old.slice(0, 7).concat([times, new Date(), old[9], url]);
   if (at) sh.getRange(at, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
   /* the Gradebook and My Scores read the exam like any unit: a row in 成績 Scores (no fixes or comment, so students see only the score) and a line in the submission log */
-  examScore_([{ cls: who.cls, seat: who.seat, name: who.name, total: ck.total, level: ck.level, groups: ck.groups }]);
-  tab_('繳交紀錄 Submissions', SUB_HEAD).appendRow([new Date(), UNITS.exam, who.cls, who.seat, who.name, 'Scratch Exam', num_(ck.total), num_(ck.total) >= 100 ? 'Yes' : 'No', '', file.getUrl(), '', '']);
+  if (better) examScore_([{ cls: who.cls, seat: who.seat, name: who.name, total: ck.total, level: ck.level, groups: ck.groups }]);
+  tab_('繳交紀錄 Submissions', SUB_HEAD).appendRow([new Date(), UNITS.exam, who.cls, who.seat, who.name, 'Scratch Exam' + (req.auto ? ' (auto ' + req.auto + ')' : ''), total, total >= 100 ? 'Yes' : 'No', '', url, '', '']);
   namesChanged_('exam');
-  return { ok: true, time: work.submittedAt, times: times, total: num_(ck.total) };
+  return { ok: true, time: work.submittedAt, times: times, total: total, best: best };
 }
 /* write exam scores to 成績 Scores (one row per student) */
 function examScore_(list) {

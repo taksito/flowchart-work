@@ -82,6 +82,7 @@ button{font:inherit;color:inherit}
 .stagebar.on .dot{background:#2e9e4f}
 
 .exq{margin:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:14px}.exq h2{margin:0 0 6px;font-size:16px}.exq ol{margin:6px 0 10px;padding-left:20px}.exq li{margin:4px 0}.exq .en{color:var(--muted);font-size:13px}.exq a{color:var(--accent);font-weight:600}
+.extimer{font:700 15px/1 var(--font-mono,monospace);margin-left:10px;padding:4px 10px;border-radius:999px;background:#e8f3ee;color:#1f6f50}.extimer.warn{background:#fde8e8;color:#b8343a}
 .exwho{font-size:13px;color:var(--muted);margin-left:8px}.excode{font:700 44px/1 var(--font-mono,monospace);letter-spacing:.2em;color:var(--accent)}
 .extable{width:100%;border-collapse:collapse;font-size:13px}.extable th,.extable td{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}.extable td.n{text-align:right;white-space:nowrap}.extable .miss{color:var(--muted)}
 .exrow{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
@@ -188,7 +189,7 @@ button{font:inherit;color:inherit}
           <li id="exQ2">Below 60: say 進行教學, then ask again, until the score is 60 or more. 不到 60 分：說「進行教學」，再重新輸入成績，直到 60 分以上。</li>
           <li id="exQ3">80 or more: say 很棒. 60–79: say 剛好及格. 80 分以上說「很棒」；60～79 分說「剛好及格」。</li>
         </ol>
-        <p class="en">Press Run to test it yourself. Submit when you are done; you can submit again, the last one counts. 可以按 Run 自己測試；做完按「Submit 交卷」，可以重交，以最後一次為準。</p>
+        <p class="en">You have 25 minutes, from your first block. Press Run to test it yourself and Submit when you are done; you can submit again and the highest score counts. With 1 minute left and when time is up, it is handed in automatically. 考試 25 分鐘。可以按 Run 自己測試；做完按「Submit 交卷」，可以重交，以最高分為準。放入第一個積木後開始計時；剩 1 分鐘和時間到時會自動交卷。</p>
         <p><a href="../exam-flow/" target="_blank" rel="noopener">Open my flowchart 打開我的流程圖 ↗</a></p>
       </section>
       <section class="buddy" id="buddy" aria-live="polite">
@@ -2540,6 +2541,7 @@ if(EXAM){
     if(own!==t.day+'|'+st){ ws.clear(); try{ localStorage.setItem(OWN,t.day+'|'+st); }catch(e){} }   // a shared computer: start from an empty program
     let w=$('#exWhoTag'); if(!w){ w=document.createElement('span'); w.id='exWhoTag'; w.className='exwho'; $('#h1Zh').after(w); }
     w.textContent=t.test?'試用模式（不會存檔）Try-out, nothing is saved':'考生 '+st; $('#examGate').hidden=true; if(canSubmit) $('#bSubmit').hidden=false;
+    setTimeout(()=>startTimer(t,st),0);   // after the rest of this block has run (it may run on load)
   }
   function gate(m){ fillWho('ex'); if(GL) GL.render(); gateWho(); const s=$('#exStatus'); s.textContent=m||''; s.classList.toggle('err',!!m); $('#examGate').hidden=false; setTimeout(()=>$('#exCode').focus(),0); }
   if(!canSubmit) gate('The exam needs the Google script in config.js. 這個考試要在 config.js 設定雲端程式才能使用。');
@@ -2569,17 +2571,75 @@ if(EXAM){
   /* hand in: no score is shown during the exam */
   openSubmit=function(){ if(!ticket){ gate(''); return; } $('#exSubWho').textContent=ticket.test?'試用模式 Try-out：不會存檔，只顯示分數。':'考生 Student：'+(ticket.who.cls?ticket.who.cls+'-':'')+ticket.who.seat+' '+ticket.who.name; $('#exSubTxt').hidden=!!ticket.test; $('#exScore').hidden=true; const st=$('#exSubSt'); st.textContent=''; st.classList.remove('err'); $('#bExSubmit').disabled=false; $('#bExSubmit').textContent=ticket.test?'Score it 計分':'Submit 交卷'; $('#examSubmit').hidden=false; };
   $('#bSubmit').onclick=openSubmit;
+  /* one hand-in; the server keeps the highest score */
+  const checkOf=g=>({total:g.total,level:g.level,groups:g.groups?Object.fromEntries(Object.entries(g.groups).map(([k,v])=>[k,Math.round(v.got*10)/10])):{},tests:g.full.filter(t=>t.ok).length+' / '+g.full.length});
+  const bestTxt=r=>r.best!=null&&r.best>r.total?`（這次 ${r.total}，最高分 ${r.best} 會被採計）`:'';
+  async function sendExam(auto){
+    const w=exportData(), g=gradeFn(w);
+    if(ticket.test) return {ok:true,test:true,total:g.total,g};
+    const r=await callDrive({action:'exam_submit',ticket:ticket.ticket,auto:auto||'',work:w,check:checkOf(g)});
+    return Object.assign({total:g.total,g},r||{});
+  }
   $('#bExSubmit').onclick=async()=>{
-    const st=$('#exSubSt'), b=$('#bExSubmit'); st.classList.remove('err');
-    const w=exportData(), g=gradeFn(w), sc=$('#exScore');
-    if(ticket.test){ sc.textContent='Score 分數：'+g.total; sc.hidden=false; st.textContent=`試用模式不會存檔。測試通過 ${g.full.filter(t=>t.ok).length} / ${g.full.length}`; return; }
-    b.disabled=true; st.textContent='Submitting… 交卷中…';
-    try{ const r=await callDrive({action:'exam_submit',ticket:ticket.ticket,work:w,check:{total:g.total,level:g.level,groups:g.groups?Object.fromEntries(Object.entries(g.groups).map(([k,v])=>[k,Math.round(v.got*10)/10])):{},tests:g.full.filter(t=>t.ok).length+' / '+g.full.length}});
-      if(r&&r.ok){ sc.textContent='Your score 你的成績：'+g.total; sc.hidden=false; st.textContent='Submitted! 已交卷 '+new Date(r.time).toLocaleTimeString('zh-TW',{hour12:false})+(r.times>1?`（第 ${r.times} 次）`:'')+'。也可以在「我的成績」查詢。'; toast('Submitted 已交卷'); }
-      else if(r&&(r.error==='ticket_expired'||r.error==='bad_ticket')){ try{ sessionStorage.removeItem(TK); }catch(e){} ticket=null; $('#examSubmit').hidden=true; gate(msg(r.error)); }
-      else { st.textContent=msg(r&&r.error); st.classList.add('err'); }
+    const st=$('#exSubSt'), b=$('#bExSubmit'), sc=$('#exScore'); st.classList.remove('err');
+    if(!ticket.test){ b.disabled=true; st.textContent='Submitting… 交卷中…'; }
+    try{ const r=await sendExam('');
+      if(r.test){ sc.textContent='Score 分數：'+r.total; sc.hidden=false; st.textContent=`試用模式不會存檔。測試通過 ${r.g.full.filter(t=>t.ok).length} / ${r.g.full.length}`; }
+      else if(r.ok){ sc.textContent='Your score 你的成績：'+r.total+bestTxt(r); sc.hidden=false; st.textContent='Submitted! 已交卷 '+new Date(r.time).toLocaleTimeString('zh-TW',{hour12:false})+(r.times>1?`（第 ${r.times} 次）`:'')+'。以最高分為準，也可以在「我的成績」查詢。'; toast('Submitted 已交卷'); }
+      else if(r.error==='ticket_expired'||r.error==='bad_ticket'){ try{ sessionStorage.removeItem(TK); }catch(e){} ticket=null; $('#examSubmit').hidden=true; gate(msg(r.error)); }
+      else { st.textContent=msg(r.error); st.classList.add('err'); }
     }catch(e){ st.textContent='Cannot reach Google Drive. Try again. 連不上雲端，請再按一次交卷。'; st.classList.add('err'); }
     finally{ b.disabled=false; } };
+  /* 25-minute timer: hand in automatically once with 1 minute left, and again when time is up (then the program is locked) */
+  /* var and function declarations: startTimer can run on load, before this part of the code is reached */
+  var LIMIT=25*60*1000, WARN=60*1000, timerT=null, tkey='', watchOn=false;
+  function tget(k){ try{ return JSON.parse(localStorage.getItem(tkey)||'{}')[k]; }catch(e){ return undefined; } }
+  function tset(k,v){ try{ const o=JSON.parse(localStorage.getItem(tkey)||'{}'); o[k]=v; localStorage.setItem(tkey,JSON.stringify(o)); }catch(e){} }
+  function startTimer(t,st){
+    clearInterval(timerT);
+    /* the clock starts when the student puts the first block in; entering the code again or reloading does not restart it */
+    tkey='exam-timer|'+t.day+'|'+(t.test?'test|'+(t.exp||''):st);
+    let el=$('#exTimer'); if(!el){ el=document.createElement('span'); el.id='exTimer'; el.className='extimer'; $('#exWhoTag').after(el); }
+    if(!tget('start')){
+      el.textContent='⏱ 25:00 放入第一個積木後開始計時'; el.classList.remove('warn');
+      if(!watchOn){ watchOn=true; setTimeout(()=>ws.addChangeListener(e=>{   // wait a moment so blocks restored on load do not count
+        if(!ticket||tget('start')||e.isUiEvent||e.type!==Blockly.Events.BLOCK_CREATE) return;
+        tset('start',Date.now()); startTimer(ticket,st); }),1200); }
+      return;
+    }
+    const tick=()=>{
+      const left=tget('start')+LIMIT-Date.now();
+      if(left<=0){ el.textContent='⏱ 00:00'; el.classList.add('warn'); clearInterval(timerT); timeUp(); return; }
+      const s=Math.ceil(left/1000); el.textContent='⏱ '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); el.classList.toggle('warn',left<=5*60*1000);
+      if(left<=WARN&&!tget('warned')){ tset('warned',1); autoSend('1min'); }
+    };
+    tick(); timerT=setInterval(tick,1000);
+  }
+  async function autoSend(kind){
+    if(!ticket) return null;
+    if(ticket.test){ if(kind==='1min') toast('剩 1 分鐘（試用模式不會存檔）'); return sendExam(kind); }
+    for(let i=0;i<6;i++){
+      try{ const r=await sendExam(kind);
+        if(r.ok){ if(kind==='1min') toast(`剩 1 分鐘：已自動交卷一次（${r.total} 分），還可以繼續修改`); return r; }
+        if(r.error==='ticket_expired'||r.error==='bad_ticket') return r;
+      }catch(e){}
+      await new Promise(res=>setTimeout(res,5000));
+    }
+    return null;
+  }
+  async function timeUp(){
+    $('#examSubmit').hidden=true; $('#bSubmit').hidden=true;
+    let m=$('#examEnd'); if(!m){ m=document.createElement('div'); m.id='examEnd'; m.className='modal'; m.dataset.lock='1';
+      m.innerHTML='<div class="dialog" style="text-align:center"><h2 style="margin:0">Time is up 時間到</h2><p class="excode" id="exEndScore" style="font-size:32px;letter-spacing:0"></p><p id="exEndMsg"></p></div>'; document.body.appendChild(m); }
+    m.hidden=false; const sc=$('#exEndScore'), ms=$('#exEndMsg');
+    const done=tget('done'); if(done){ sc.textContent=done.score; ms.textContent=done.msg; return; }
+    sc.textContent=''; ms.textContent='Handing in… 自動交卷中，請不要關閉網頁…';
+    const r=await autoSend('end');
+    if(r&&r.test){ sc.textContent='分數 '+r.total; ms.textContent='試用模式：時間到，不會存檔。'; return; }
+    if(r&&r.ok){ const d={score:'你的成績 '+(r.best!=null?r.best:r.total),msg:'已自動交卷，以最高分為準。也可以在「我的成績」查詢。'}; tset('done',d); sc.textContent=d.score; ms.textContent=d.msg; return; }
+    sc.textContent=''; ms.textContent='自動交卷失敗，請舉手告訴老師，不要關閉網頁。Hand-in failed: raise your hand.';
+    const again=document.createElement('button'); again.className='btn primary'; again.textContent='Try again 再試一次'; again.onclick=()=>{ again.remove(); timeUp(); }; ms.after(again);
+  }
   /* teacher */
   let rows=[];
   try{ $('#tKey').value=sessionStorage.getItem('exam-tkey')||''; }catch(e){}
