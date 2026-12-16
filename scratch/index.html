@@ -1592,7 +1592,7 @@ function exTests(ws,V){
 function gradeScratchExam(work){
   const ws=work.workspace||{}, F=sbFacts(ws), items=[], bad=new Set(), V=exVariantOf(work), P=V.p, G=V.g;
   const add=(group,label,max,got,note)=>items.push({group,label,max,got:Math.max(0,Math.min(max,got)),note:note||''});
-  const isScore=n=>String(n||'').trim()==='score';
+  const isScore=n=>String(n||'').trim().toLowerCase()==='score';   // Score / SCORE also count
   /* blocks: 40 */
   add('結構','有「當綠旗被點擊」',3,F.flags.length?3:0,F.flags.length?'':'程式要從「when ⚑ clicked 當綠旗被點擊」開始');
   add('結構','沒有散落的積木',2,F.loose.length?0:2,F.loose.length?`有 ${F.loose.length} 組積木沒有接在綠旗下面`:'');
