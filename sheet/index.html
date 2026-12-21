@@ -12,7 +12,7 @@
    IDEA: a real spreadsheet window with the score sheet already filled in
    PICTURE: the grid itself, with the four columns to fill tinted
    COLOUR and TYPE: the site's green accent, white grid, Noto Sans TC + JetBrains Mono for formulas
-   LAYOUT: toolbar, task steps, formula bar, grid with a help column on the right */
+   LAYOUT: toolbar, task steps, formula bar (fx opens the function list), grid */
 :root{--bg:#f4f7f5;--panel:#fff;--ink:#1e2a2c;--muted:#5b6b6e;--line:#d3ddd8;--grid:#e2e7e5;--head:#f1f4f3;--accent:#17795a;--soft:rgba(23,121,90,.10);--todo:#fff8dc;--bad:#c62828;--sel:#1a73e8;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -41,8 +41,16 @@ header h1 small{font-size:13px;color:var(--muted);font-weight:500}
 .fbar{display:grid;grid-template-columns:90px 34px minmax(0,1fr);align-items:center;background:var(--panel);border-bottom:1px solid var(--line)}
 .fbar input{font:13px "JetBrains Mono",monospace;border:0;border-right:1px solid var(--line);padding:9px 10px;background:transparent;color:var(--ink);outline:none;height:38px}
 .fbar #fx{border-right:0;font-size:14px}
-.fbar span{color:var(--muted);text-align:center;font-style:italic;font-family:serif;border-right:1px solid var(--line);height:38px;line-height:38px}
-.main{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:0}
+.fbar{position:relative}
+.fbar #bFx{color:var(--accent);background:transparent;border:0;border-right:1px solid var(--line);font:italic 700 15px serif;height:38px;cursor:pointer}
+.fbar #bFx:hover,.fbar #bFx[aria-expanded="true"]{background:var(--bg)}
+#fxMenu{position:absolute;left:90px;top:38px;z-index:20;width:min(430px,calc(100vw - 100px));max-height:60vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:6px}
+#fxMenu button{display:grid;grid-template-columns:1fr;gap:2px;width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:8px 10px;cursor:pointer;color:var(--ink);font:inherit}
+#fxMenu button:hover,#fxMenu button:focus{background:var(--bg);outline:none}
+#fxMenu code{font:13px "JetBrains Mono",monospace;color:var(--accent)}
+#fxMenu small{color:var(--muted);font-size:12px}
+#fxMenu .note{font-size:12px;color:var(--muted);padding:6px 10px 4px;border-top:1px solid var(--line);margin-top:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr);min-height:0}
 .gw{position:relative;overflow:auto;background:var(--panel);outline:none}
 table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:13px;user-select:none;-webkit-user-select:none}
 .grid th{position:sticky;background:var(--head);color:var(--muted);font-weight:500;font-size:12px;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);z-index:3}
@@ -111,33 +119,13 @@ aside h2{font-size:15px;margin:4px 0 8px}
     </div>
   </header>
   <div class="task" aria-label="Task 任務" id="task"></div>
-  <div class="fbar"><input id="nameBox" readonly aria-label="Cell 儲存格"><span>fx</span><input id="fx" autocomplete="off" spellcheck="false" aria-label="Formula 公式"></div>
+  <div class="fbar"><input id="nameBox" readonly aria-label="Cell 儲存格"><button id="bFx" type="button" title="Insert a function 插入函數" aria-haspopup="true" aria-expanded="false">fx</button><input id="fx" autocomplete="off" spellcheck="false" aria-label="Formula 公式"><div id="fxMenu" hidden role="menu"></div></div>
   <div class="main">
     <div class="gw" id="gw" tabindex="0">
       <table class="grid" id="grid"></table>
       <div id="selBox"></div><div id="fillH" title="Drag to copy 拖曳複製"></div><div id="fillBox" hidden></div><div id="refs"></div>
       <input id="cellEd" hidden autocomplete="off" spellcheck="false" aria-label="Edit cell 編輯儲存格">
     </div>
-    <aside>
-      <h2>Functions 函數</h2>
-      <div class="fn"><h3>SUM <small>加總</small></h3><p><code>=SUM(D4:H4)</code></p><p>Adds the five scores. 把 D4 到 H4 五科加起來。</p></div>
-      <div class="fn"><h3>AVERAGE <small>平均</small></h3><p><code>=AVERAGE(D4:H4)</code></p><p>Empty cells (absent) are skipped. 空白的格子（缺考）不會算進去。</p></div>
-      <div class="fn"><h3>IF <small>如果…否則</small></h3><p><code>=IF(J4&gt;=60,"及格","不及格")</code></p><p>IF(條件, 成立時, 不成立時)。文字要用 <code>" "</code> 包起來，60 分也算及格。</p></div>
-      <div class="fn"><h3>RANK <small>名次</small></h3><p><code>=RANK(I4,$I$4:$I$26)</code></p><p>Lock the range with $ before copying down. 範圍要加 <code>$</code> 鎖住，往下複製時才不會跑掉。</p></div>
-      <div class="only2">
-      <div class="fn"><h3>COUNT <small>數有幾個數字</small></h3><p><code>=COUNT(D4:D26)</code></p><p>Counts cells with a number; blanks (absent) are not counted. 只數有分數的格子，空白（缺考）不算。</p></div>
-      <div class="fn"><h3>COUNTIF <small>數符合條件的</small></h3><p><code>=COUNTIF(D4:D26,100)</code></p><p><code>=COUNTIF(D4:D26,"&lt;60")</code></p><p>條件有 &gt; &lt; = 時要用 <code>" "</code> 包起來。</p></div>
-      <div class="fn"><h3>COUNTIFS <small>同時符合好幾個條件</small></h3><p><code>=COUNTIFS(D4:D26,"&gt;=90",D4:D26,"&lt;=99")</code></p><p>90-99 分：要 ≥ 90 而且 ≤ 99。也可以用 <code>COUNTIF(…,"&gt;=90")-COUNTIF(…,100)</code>。</p></div>
-      </div>
-      <h2>Tips 小技巧</h2>
-      <ol class="tips">
-        <li>Type <code>=</code> first and point at cells. 公式要用 = 開頭並參照格子；直接打數字（例如 484 或 =93+98）不算分。</li>
-        <li>While typing a formula, click cells or drag a range to put them in. 打公式時可以直接點格子或拖曳範圍。</li>
-        <li><b>Drag the small square ■ at the corner of a cell to fill the rest — only dragged cells score.</b> <b>往下（或往右）延伸一定要拖曳格子右下角的小方塊才算分</b>；用打的、複製貼上或 Ctrl+D 都不算。</li>
-        <li>Press <code>F4</code> on a reference to add $. 在參照上按 F4 可以加上 $。</li>
-        <li>Enter / F2 / double-click edits a cell; Delete clears it. 按 Enter、F2 或連按兩下可以修改，Delete 清除。</li>
-      </ol>
-    </aside>
   </div>
   <div class="tabs" role="tablist" aria-label="Sheets 工作表"><button class="tab" role="tab" data-task="1">1 · Scores 成績計算</button><button class="tab" role="tab" data-task="2">2 · Counts 人數統計（含複習）</button></div>
 </div>
@@ -600,6 +588,34 @@ function edKeys(e,inp){
   else if(editing&&editing.typed&&inp.value[0]!=='='&&/^Arrow(Up|Down|Left|Right)$/.test(e.key)){ e.preventDefault(); const d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key]; commit(d[0],d[1]); }
 }
 ed.addEventListener('keydown',e=>edKeys(e,ed)); fx.addEventListener('keydown',e=>edKeys(e,fx));
+/* ---------- fx: the function list; picking one starts =NAME( and the student selects the range ---------- */
+const FNS=[
+  ['SUM','=SUM(範圍)','總和：把範圍裡的數字加起來'],
+  ['AVERAGE','=AVERAGE(範圍)','平均：空白的格子不算進去'],
+  ['MAX','=MAX(範圍)','最大值'],
+  ['MIN','=MIN(範圍)','最小值'],
+  ['IF','=IF(條件, 成立時, 不成立時)','如果…否則：文字要用 " " 包起來'],
+  ['RANK','=RANK(數字, 範圍)','名次：範圍要加 $ 鎖住，往下拖曳時才不會跑掉'],
+  ['COUNT','=COUNT(範圍)','數有幾個數字（空白不算）'],
+  ['COUNTIF','=COUNTIF(範圍, 條件)','數符合條件的格子：條件有 > < = 時要用 " " 包起來'],
+  ['COUNTIFS','=COUNTIFS(範圍1, 條件1, 範圍2, 條件2)','數同時符合好幾個條件的格子']];
+const fxMenu=$('#fxMenu'), bFx=$('#bFx');
+fxMenu.innerHTML=FNS.map(f=>`<button type="button" role="menuitem" data-fn="${f[0]}"><code>${f[1].replace(/</g,'&lt;')}</code><small>${f[2]}</small></button>`).join('')+
+  '<div class="note">選好函數後，在表格上點選或拖曳範圍；往下延伸要拖曳格子右下角的小方塊。</div>';
+function fxShow(on){ fxMenu.hidden=!on; bFx.setAttribute('aria-expanded',on?'true':'false'); }
+bFx.addEventListener('mousedown',e=>e.preventDefault());   // keep the focus in the formula being typed
+bFx.onclick=()=>fxShow(fxMenu.hidden);
+fxMenu.addEventListener('mousedown',e=>e.preventDefault());
+fxMenu.addEventListener('click',e=>{ const b=e.target.closest('[data-fn]'); if(!b) return; fxShow(false); insertFn(b.dataset.fn); });
+document.addEventListener('mousedown',e=>{ if(!fxMenu.hidden&&!e.target.closest('#fxMenu,#bFx')) fxShow(false); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!fxMenu.hidden){ fxShow(false); e.stopPropagation(); } },true);
+function insertFn(name){
+  if(editing){ const inp=active(); if(inp.value[0]==='='){ const a=inp.selectionStart, b=inp.selectionEnd, t=name+'(';
+      inp.value=inp.value.slice(0,a)+t+inp.value.slice(b); sync(inp); inp.focus(); inp.setSelectionRange(a+t.length,a+t.length); return; }
+    cancelEdit(); }
+  startEdit('='+name+'(',true,'cell');
+}
+
 /* can a click put a cell reference into the formula here? */
 function canPoint(){ if(!editing) return false; const inp=active(); const v=inp.value; if(v[0]!=='=') return false; if(point) return true;
   const p=inp.selectionStart; return p===inp.selectionEnd&&/[=(,+\-*/^&<>:]$/.test(v.slice(0,p).replace(/\s+$/,'')); }
